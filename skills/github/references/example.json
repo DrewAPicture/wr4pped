@@ -1,0 +1,209 @@
+{
+  "_comment": "EXAMPLE / SCHEMA TEMPLATE — not real data. Do not overwrite this file at runtime. Copy its shape into data/<login>-<year>.json with real values instead. No repo or org names appear anywhere in this schema, by design — see SKILL.md Step 5.",
+  "login": "example-user",
+  "year": 2026,
+  "generatedAt": "2026-12-05T00:00:00Z",
+  "isWorkProfile": false,
+  "totals": {
+    "contributions": 3495,
+    "commits": 1478,
+    "linesAdded": 48213,
+    "linesRemoved": 11042,
+    "netLines": 37171,
+    "pullRequestsOpened": 92,
+    "issuesOpened": 14,
+    "reviewsGiven": 203,
+    "activeDays": 209,
+    "activeWeeks": 44,
+    "distinctRepos": 9,
+    "distinctLanguages": 5,
+    "followers": 0,
+    "distinctOrgs": 3,
+    "newReposCreated": 2,
+    "comments": 410,
+    "reposForked": 1,
+    "mergeCommits": 86,
+    "directCommits": 1392,
+    "coAuthoredCommits": 37
+  },
+  "averages": {
+    "contributionsPerWeekAll": 67.2,
+    "contributionsPerWeekActive": 79.4,
+    "avgCommitSize": 40.1,
+    "deletionRatio": 0.186,
+    "reviewToPrRatio": 2.21,
+    "mergeRatio": 0.0582,
+    "codeVelocity": 283.6
+  },
+  "topCoAuthor": { "name": "Claude Opus 5.5", "email": "noreply@anthropic.com", "commits": 19 },
+  "coAuthors": [
+    { "name": "Claude Opus 5.5", "email": "noreply@anthropic.com", "commits": 19 },
+    { "name": "dependabot[bot]", "email": "49699333+dependabot[bot]@users.noreply.github.com", "commits": 12 },
+    { "name": "SemgrepAutoFix", "email": "security-bot@godaddy.com", "commits": 6 }
+  ],
+  "aiCoAuthorship": {
+    "individual": 1441,
+    "claude": 19,
+    "cursor": 0,
+    "codex": 0
+  },
+  "streaks": {
+    "longest": {
+      "days": 13,
+      "startDate": "2026-07-28",
+      "endDate": "2026-08-09"
+    },
+    "longestGap": {
+      "days": 9,
+      "startDate": "2026-08-22",
+      "endDate": "2026-08-30"
+    },
+    "streakAtYearEnd": 0
+  },
+  "busiest": {
+    "day": {
+      "date": "2026-09-30",
+      "count": 139
+    },
+    "week": {
+      "startDate": "2026-09-28",
+      "count": 412
+    },
+    "month": {
+      "name": "2026-10",
+      "count": 621
+    }
+  },
+  "firstCommit": {
+    "date": "2026-01-05T09:12:03-07:00"
+  },
+  "lastCommit": {
+    "date": "2026-12-04T16:47:21-07:00"
+  },
+  "biggestCommit": {
+    "additions": 1204,
+    "deletions": 38,
+    "total": 1242
+  },
+  "badges": {
+    "workLifeBalance": {
+      "id": "WLB WARRIOR",
+      "weekendRatio": 0.034
+    },
+    "schedule": {
+      "id": "NIGHT OWL",
+      "bucket": "NIGHT",
+      "share": 0.41
+    },
+    "polyglot": {
+      "id": "GENERALIST",
+      "languageCount": 3
+    }
+  },
+  "calendar": [
+    {
+      "date": "2026-01-01",
+      "count": 0,
+      "weekday": 4
+    }
+  ],
+  "methodologyNotes": [
+    "Reviews given is approximate — counts PRs reviewed, not individual review submissions (GitHub's search API has no direct review-event count).",
+    "Lines added/removed cover default-branch commits only; merge commits often report 0 additions/deletions by Git convention.",
+    "Schedule badge (Night Owl / Early Bird / Day Bee) is based on each commit's own local timezone offset, not UTC or the generating machine's local time.",
+    "Co-authored commits only count commits whose message carries a Co-authored-by trailer — this undercounts real pairing/collaboration that never got that trailer added.",
+    "AI co-authorship (Individual/Claude/Cursor/Codex) is matched by name/email pattern on co-author trailers and may miss a tool if its trailer format changes; Individual means no AI-tool trailer was found, not that no one else co-authored the commit."
+  ],
+  "languages": [
+    {
+      "name": "JavaScript",
+      "weight": 812
+    },
+    {
+      "name": "TypeScript",
+      "weight": 203
+    },
+    {
+      "name": "PHP",
+      "weight": 44
+    },
+    {
+      "name": "Shell",
+      "weight": 12
+    },
+    {
+      "name": "Dockerfile",
+      "weight": 3
+    }
+  ],
+  "languagesByLines": [
+    {
+      "name": "JavaScript",
+      "linesAdded": 31204,
+      "linesRemoved": 6918,
+      "netLines": 24286
+    },
+    {
+      "name": "TypeScript",
+      "linesAdded": 14209,
+      "linesRemoved": 3540,
+      "netLines": 10669
+    },
+    {
+      "name": "PHP",
+      "linesAdded": 2600,
+      "linesRemoved": 540,
+      "netLines": 2060
+    },
+    {
+      "name": "Shell",
+      "linesAdded": 150,
+      "linesRemoved": 40,
+      "netLines": 110
+    },
+    {
+      "name": "Dockerfile",
+      "linesAdded": 50,
+      "linesRemoved": 4,
+      "netLines": 46
+    }
+  ],
+  "topLanguageByLines": { "name": "JavaScript", "linesAdded": 31204, "linesRemoved": 6918 },
+  "weekdayDistribution": [
+    {
+      "name": "Sunday",
+      "count": 120,
+      "share": 0.0376
+    },
+    {
+      "name": "Monday",
+      "count": 540,
+      "share": 0.1693
+    },
+    {
+      "name": "Tuesday",
+      "count": 610,
+      "share": 0.1912
+    },
+    {
+      "name": "Wednesday",
+      "count": 705,
+      "share": 0.221
+    },
+    {
+      "name": "Thursday",
+      "count": 640,
+      "share": 0.2006
+    },
+    {
+      "name": "Friday",
+      "count": 480,
+      "share": 0.1505
+    },
+    {
+      "name": "Saturday",
+      "count": 95,
+      "share": 0.0298
+    }
+  ]
+}
