@@ -18,7 +18,7 @@ This gets you the full plugin experience, including the `/wr4pped:github` slash 
 
 ```
 /plugin marketplace add ajaynes-godaddy/wr4pped
-/plugin install github@wr4pped
+/plugin install wr4pped@wr4pped
 ```
 
 Then, in Claude Code:

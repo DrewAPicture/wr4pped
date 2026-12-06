@@ -1,0 +1,11 @@
+{
+  "name": "wr4pped",
+  "owner": { "name": "Drew Jaynes" },
+  "plugins": [
+    {
+      "name": "wr4pped",
+      "source": "./",
+      "description": "Your stats wrapped, in a dashboard with a random theme."
+    }
+  ]
+}
