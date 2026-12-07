@@ -31,15 +31,28 @@ gh api graphql -f query='query { viewer { login id } }'
 
 Record `login` and `id` (the GraphQL node ID) — both are needed in Step 3.
 
-### 2a. Ask whether this is a work profile
+### 2a. Check for cached data before doing anything expensive
+
+Before asking the work-profile question or fetching anything, check whether `<this skill's base directory>/output/<login>-<year>.json` already exists (this is the same file Step 5 writes). This check is nearly free (one local file read) and can save every call in Step 3.
+
+- **If a cached file exists**: read it and tell the user cached data for `<login>-<year>` was found, including its `generatedAt` timestamp so they know how stale it is. Then ask (via `AskUserQuestion`) whether to **reuse it** (skip straight to Step 5a using this file — no GitHub API calls at all) or **refresh it** (proceed with Step 2b and Steps 3-5 as normal, overwriting the cache per Step 5).
+  - If the user chooses **reuse**: check whether the cached file already has an `isWorkProfile` field.
+    - If present, skip Step 2b entirely (reuse the stored value) and jump straight to Step 5a.
+    - If missing (an older file from before this field existed), ask Step 2b's question once, write the answer into the existing cached file (patch just that one field, no full refresh), then jump to Step 5a.
+  - If the user chooses **refresh**: proceed to Step 2b, then Step 3, as if no cache existed. Step 5 will overwrite the cache with the freshly-pulled data.
+- **If no cached file exists**: proceed to Step 2b, then Step 3, as normal.
+
+### 2b. Ask whether this is a work profile
 
 Streak-based stats (longest streak, longest gap, streak-at-year-end) implicitly assume contributions can land on any day. For an account used mainly for a **M–F day job**, that assumption breaks: a streak structurally caps out around 5 days no matter how dedicated someone is, and "longest gap" just measures the same ~2-day weekend over and over — these aren't behavior, they're the shape of a calendar. Showing them anyway produces a dashboard that looks insightful but just says "you work Monday through Friday," which isn't a stat worth a tile. (The weekend-ratio/work-life-balance badge is *not* in this bucket — see Step 7's badge-row guidance for why it stays ungated.)
 
 Before fetching any data, ask the user (via `AskUserQuestion`) whether this GitHub account is primarily a **work profile** (used mostly for a day job with a regular M–F cadence) or a **personal/open-source profile** (side projects, OSS, weekends, no fixed schedule). Record the answer as `isWorkProfile` (boolean) — it's needed before Step 6 decides what to render, and asking now (before the expensive fetch in Step 3) means a quick answer doesn't get delayed behind data-gathering.
 
-This only changes *presentation*, never data collection: Step 3/4 still compute every stat (streaks, gap, weekend ratio, WLB badge) regardless of the answer — cutting them from collection would make the blob schema conditional, which breaks the "stable fields for future themes" goal from Step 5. The gating happens only in Step 6/7, where `isWorkProfile` is written into the data blob and the renderer uses it to decide what to show.
+This step is reached only when Step 2a found no reusable cache (no cached file, or the user chose to refresh). This only changes *presentation*, never data collection: Step 3/4 still compute every stat (streaks, gap, weekend ratio, WLB badge) regardless of the answer — cutting them from collection would make the blob schema conditional, which breaks the "stable fields for future themes" goal from Step 5. The gating happens only in Step 6/7, where `isWorkProfile` is written into the data blob and the renderer uses it to decide what to show.
 
 ## Step 3: Fetch activity — why not just one GraphQL call
+
+Only reached if Step 2a found no cache to reuse (no cached file, or the user chose to refresh).
 
 GitHub's `contributionsCollection.*ContributionsByRepository` fields (what a naive first pass would reach for) **exclude private repos from any per-repo breakdown**, even when the viewer *is* the authenticated user with full read access — it's the same privacy boundary that turns private squares gray-and-anonymous on a public profile page. The aggregate `contributionCalendar.totalContributions` number is accurate (it counts private activity), but anything broken out by repo, language, or exact commit/PR/issue count is silently short-counted. Confirmed behavior, not a token/scope bug — don't try to "fix" it by requesting more scopes.
 
@@ -220,13 +233,13 @@ From 3d:
 
 Write every computed stat to a single JSON file **before** touching any HTML. Store it in an `output/` subdirectory next to this `SKILL.md` (i.e. `<this skill's base directory>/output/<login>-<year>.json` — create the `output/` directory if it doesn't exist yet). That keeps each year's pulled data on disk next to the skill that produced it, rather than in a temp directory that gets wiped, so it's there to re-render against (new theme, tweaked copy) without re-hitting the GitHub API. The HTML is always generated *from* this file, never assembled directly from API responses — that's what lets a future theme swap (or a different visual take on the same year) reuse this step's output untouched. `output/` is gitignored (see `output/README.md`) — these are per-user generated files, not skill source, and never get committed.
 
-If a file for this `<login>-<year>` already exists, overwrite it with freshly-pulled data (don't silently reuse stale data without the user asking for that) — but mention to the user that a prior pull for this year existed and is being refreshed.
+This step is only reached via the refresh path (Step 2a found no cache, or the user explicitly chose to refresh an existing one) — a reuse choice in Step 2a skips Steps 3-5 entirely and jumps to Step 5a. So by the time Step 5 runs, overwriting is always the right move: if a file for this `<login>-<year>` already exists, overwrite it with the freshly-pulled data, and mention to the user that the prior cached pull for this year is being refreshed.
 
 This skill ships a committed template at `references/example.json`, with the full schema and realistic placeholder values, plus a `_comment` field explaining it's a template. **Read that file first** to see the exact shape (field names, nesting, types) before writing this run's output — then write a new file at `output/<login>-<year>.json` with real values in that same shape, and drop the `_comment` field (it's documentation for humans/Claude reading the skill folder, not part of a real output). Never overwrite `references/example.json` itself; it's checked in with the skill and stays as the reference template across every run.
 
 Treat the schema as living, not locked: add fields as new stats come up, but once a field name ships, update `references/example.json` to match and keep every subsequent real run consistent with it, so later theme work can rely on stable field names. Any caveat from Step 3/4 (the reviews approximation, the default-branch-only lines count, etc.) belongs in `methodologyNotes` as plain strings — that's the one place approximations get surfaced, instead of scattering disclaimer text through the HTML by hand.
 
-Include the Step 2a answer as a top-level `isWorkProfile` boolean, alongside `login`/`year`. All the streak and weekend-ratio fields (`streaks.*`, `badges.workLifeBalance`) still get computed and written either way — `isWorkProfile` only tells the renderer in Step 7 what to do with them, it doesn't change what Step 3/4 collect.
+Include the Step 2b answer as a top-level `isWorkProfile` boolean, alongside `login`/`year`. All the streak and weekend-ratio fields (`streaks.*`, `badges.workLifeBalance`) still get computed and written either way — `isWorkProfile` only tells the renderer in Step 7 what to do with them, it doesn't change what Step 3/4 collect.
 
 **No repo or org names appear anywhere in this blob, by design** — `firstCommit`/`lastCommit` carry only a `date` field (no `.repo`), `biggestCommit` carries only `additions`/`deletions`/`total` (no `.repo`), and there is no `topRepos` field at all. Repo/org identity is used internally (Steps 3-4) to group commits and weight languages, but once that grouping work is done, the repo-name string itself is discarded rather than carried into the JSON — only the aggregated numbers (counts, lines, dates, language weights) get written. This means the blob is safe to share without any name-redaction step: there's nothing identifying left to redact. If a future stat seems to need a repo name for context, default to omitting it rather than adding one back — this was a deliberate simplification, not an oversight.
 
