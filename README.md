@@ -17,7 +17,7 @@ There are two ways to install this, depending on what you want.
 This gets you the full plugin experience, including the `/wr4pped:github` slash command. In a Claude Code session:
 
 ```
-/plugin marketplace add ajaynes-godaddy/wr4pped
+/plugin marketplace add DrewAPicture/wr4pped
 /plugin install wr4pped@wr4pped
 ```
 
@@ -32,7 +32,7 @@ Then, in Claude Code:
 [`npx skills`](https://github.com/vercel-labs/skills) doesn't know about plugins — it only discovers and installs individual skills. This repo currently has one skill, `github`, so this works too:
 
 ```bash
-npx skills add ajaynes-godaddy/wr4pped --skill github
+npx skills add DrewAPicture/wr4pped --skill github
 ```
 
 With this path, invoke the skill however `npx skills` surfaces installed skills for your setup (not as `/wr4pped:github`, since that slash-command form only exists for plugins installed via Option A).
