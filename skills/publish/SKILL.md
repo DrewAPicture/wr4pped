@@ -93,10 +93,10 @@ gist=; result=
 # print the last line, "result: <outcome>".
 finish() {
   if [ -n "$gist" ]; then
-    if derr=$(gh gist delete "$gist" --yes 2>&1); then
+    if derr=$(gh api -X DELETE "gists/$gist" 2>&1); then
       echo "cleanup: deleted verification gist $gist"
     else
-      echo "cleanup: FAILED to delete verification gist $gist ($(printf '%s' "$derr" | head -c 200)); delete it with: gh gist delete $gist --yes"
+      echo "cleanup: FAILED to delete verification gist $gist ($(printf '%s' "$derr" | head -c 200)); delete it with: gh api -X DELETE gists/$gist"
     fi
     gist=
   fi
@@ -162,7 +162,9 @@ fi
 echo "gist: created secret verification gist $gist"
 
 # 3. Verify (one retry after a 404: a new gist can take a moment to be readable)
-vreq=$(jq -nc --arg c "$ch" --arg s "$secret" --arg g "$gist" '{challenge: $c, secret: $s, gistId: $g}')
+# The secret and the publish code reach jq through its environment, not its arguments, which
+# other local users could read from the process list.
+vreq=$(W4_C=$ch W4_S=$secret W4_G=$gist jq -nc '{challenge: env.W4_C, secret: env.W4_S, gistId: env.W4_G}')
 post /api/wraps/verify "$vreq" || neterr verify
 if [ "$http" = 404 ] && [ "$(errcode)" = gist_not_found ]; then
   echo "verify: gist not visible to the server yet, retrying in 5s"; sleep 5
@@ -182,7 +184,7 @@ fi
 echo "verify: ok (login $got)"
 
 # 4. Publish (one retry after 409 conflict or a short 429)
-preq() { jq -nc --arg c "$code" --slurpfile b "$blobf" '{publishCode: $c, blob: $b[0]}'; }
+preq() { W4_P=$code jq -nc --slurpfile b "$blobf" '{publishCode: env.W4_P, blob: $b[0]}'; }
 post /api/wraps "$(preq)" || neterr publish
 if [ "$http" = 409 ]; then
   echo "publish: 409 conflict, retrying once"; sleep 2
@@ -206,17 +208,17 @@ What it does, in order:
 2. **Verification gist.** `gh gist create --filename wr4pped-verify.txt -` with the content on stdin (`--filename` only names stdin content). There's no `--public`, so the gist is **secret**, and it holds only that one file. The gist id is the last path segment of the URL `gh` prints.
 3. **Verify.** `POST /api/wraps/verify` with `{challenge, secret, gistId}`. `wr4pped.dev` reads the gist from GitHub and replies with a single-use `publishCode` and the gist owner's `login`. If the first try gets `404 gist_not_found` (a brand-new gist can take a moment to be readable), it waits 5 seconds and tries once more. It then checks the returned `login` against Step 2's login, case-insensitively, and doesn't publish if they differ.
 4. **Publish.** `POST /api/wraps` with `{publishCode, blob}`, the blob being the JSON file's content. `jq --slurpfile` builds the body and `curl --data-binary @-` reads it from stdin, so a large blob never goes on a command line. A `409 conflict` (two publishes racing) is retried once with the same code.
-5. **Cleanup.** On every exit once the gist's id is known (success, any failure, or a Ctrl-C/`TERM`; nothing can run after a `kill -9`) it runs `gh gist delete <id> --yes` and prints a `cleanup:` line.
+5. **Cleanup.** On every exit once the gist's id is known (success, any failure, or a Ctrl-C/`TERM`; nothing can run after a `kill -9`) it deletes the gist with `gh api -X DELETE gists/<id>` (which, unlike `gh gist delete --yes`, works on every `gh` version) and prints a `cleanup:` line.
 
-Every `curl` call has `--max-time 30`. A `429 rate_limited` with a `Retry-After` of up to 120 seconds is waited out and retried once, at any step. The script prints one line per step (with the server's error `code` and `message` on a failure), then `url`, `importedAt` and `updated` on success, a `cleanup:` line if a gist was created, and as its last line `result: <outcome>`. The challenge `secret` and the `publishCode` are short-lived and single use; the script keeps them in shell variables and never writes them to a file. (It never names a variable `status` or `path`, which zsh reserves.)
+Every `curl` call has `--max-time 30`. A `429 rate_limited` with a `Retry-After` of up to 120 seconds is waited out and retried once, at any step. The script prints one line per step (with the server's error `code` and `message` on a failure), then `url`, `importedAt` and `updated` on success, a `cleanup:` line if a gist was created, and as its last line `result: <outcome>`. The challenge `secret` and the `publishCode` are short-lived and single use; the script keeps them in shell variables, never writes them to a file, and never puts them on a command line (they reach `jq` through its environment and `curl` on stdin), so other local users can't read them from the process list. (It never names a variable `status` or `path`, which zsh reserves.)
 
-Before acting on the result, read the `cleanup:` line. If it says `FAILED`, tell the user the temporary verification gist is still in their account and give them the `gh gist delete <id> --yes` command it printed (it's secret and only holds the challenge text, so it's harmless, just clutter). If the output shows `gist: created …` but no `cleanup:` line (the command was killed outright), run `gh gist delete <id> --yes` yourself.
+Before acting on the result, read the `cleanup:` line. If it says `FAILED`, tell the user the temporary verification gist is still in their account and give them the `gh api -X DELETE gists/<id>` command it printed (it's secret and only holds the challenge text, so it's harmless, just clutter). If the output shows `gist: created …` but no `cleanup:` line (the command was killed outright), run `gh api -X DELETE gists/<id>` yourself.
 
 If the output ends without a `gist: created …` line but the run was stopped after `challenge: ok` (a `result: interrupted` line, or no `result:` line at all), it may have been stopped while `gh gist create` was running: the gist may exist, but its id was never printed, so the script couldn't delete it. Tell the user to look for it and delete it themselves:
 
 ```
 gh gist list --secret --limit 100 | grep 'wr4pped.dev publish verification'
-gh gist delete <id> --yes
+gh api -X DELETE gists/<id>
 ```
 
 `gh gist list` doesn't show file names, so this matches the gist's description, `wr4pped.dev publish verification (temporary)`; the first column of a matching line is the id. Such a gist holds only `wr4pped-verify.txt` with the challenge text, so it's harmless, just clutter.

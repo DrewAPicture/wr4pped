@@ -101,8 +101,10 @@ Errors:
 Delete the verification gist afterwards, whether the publish succeeded or failed:
 
 ```
-gh gist delete <gistId> --yes
+gh api -X DELETE gists/<gistId>
 ```
+
+(`gh gist delete <gistId> --yes` does the same on recent `gh`, but older releases don't have `--yes`.)
 
 ## `GET /api/wraps/recent`
 
