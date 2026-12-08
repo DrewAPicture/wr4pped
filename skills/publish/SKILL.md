@@ -43,6 +43,8 @@ Naming convention: gist **description** is `wr4pped-<login>-<year>`; gist **file
 
 **The gist must be public, not secret.** `wr4pped.dev` only ever fetches gists unauthenticated (no scopes, no token) — a secret gist would 404 when the server tries to fetch it. `gh gist edit` can't change a gist's visibility, so never pick a secret gist as the one to update, even if its description matches.
 
+**The gist must hold `<login>-<year>.json` and no other `.json` file.** `gh gist edit --filename` fails on a gist that has no file by that name, and `wr4pped.dev` reads the first `.json` file in the gist, so another `.json` file could be the one it validates. A gist that doesn't meet this (renamed or extra files, e.g. one made by hand) doesn't count as a match in 4b or 4c: leave it alone and create a new one.
+
 ### 4a. Skip if nothing has changed since the last successful publish
 
 Do this first, before any network call. Compute the JSON file's SHA-256 and look up the entry keyed `<login>-<year>` in `<this skill's base directory>/output/gists.json`. Its `contentHash` is only ever written by Step 6, after `wr4pped.dev` accepted the publish, so it means "the content that is live on wr4pped.dev".
@@ -52,25 +54,25 @@ Do this first, before any network call. Compute the JSON file's SHA-256 and look
 
 ### 4b. Check the cached gist id
 
-If the state entry has a `gistId` from a prior run, verify it still resolves and is public:
+If the state entry has a `gistId` from a prior run, verify it still resolves, is public, and has the right files:
 
 ```
-gh api gists/<gistId> --jq '{id, public}'
+gh api gists/<gistId> --jq '{id, public, files: (.files | keys)}'
 ```
 
-- Resolves with `public: true` → this is an **update** (Step 4d).
-- 404s (deleted, or a stale/corrupted id), or resolves with `public: false` → fall through to the scan in 4c before giving up; don't jump straight to "create."
+- Resolves with `public: true`, and `files` includes `<login>-<year>.json` with no other `.json` file → this is an **update** (Step 4d).
+- 404s (deleted, or a stale/corrupted id), resolves with `public: false`, or fails the file check → fall through to the scan in 4c before giving up; don't jump straight to "create."
 
 ### 4c. Fall back to scanning your gists when the cache is missing or stale
 
 ```
-gh api gists --paginate --jq '.[] | {id, description, public}'
+gh api gists --paginate --jq '.[] | {id, description, public, files: (.files | keys)}'
 ```
 
-Look for a gist whose description exactly matches `wr4pped-<login>-<year>` **and** whose `public` is `true`.
+Look for a gist whose description exactly matches `wr4pped-<login>-<year>`, whose `public` is `true`, and whose `files` include `<login>-<year>.json` with no other `.json` file.
 
 - Found → **update** (Step 4d), and backfill the state file with this gist's id (self-healing the cache).
-- Not found → **create** (Step 4e). If a *secret* gist with that description exists, leave it alone and tell the user in one line that you're creating a public one because `wr4pped.dev` can't read secret gists.
+- Not found → **create** (Step 4e). If a gist with that description exists but is *secret* or fails the file check, leave it alone and tell the user in one line why you're creating a new one (`wr4pped.dev` can't read secret gists, or it reads the wrong file when the expected one is missing or another `.json` file is present).
 
 ### 4d. Update
 
@@ -97,7 +99,7 @@ After either path, write/refresh the state file entry's `gistId`, `gistUrl` and 
 This is a **separate auth step from `gh`** — `gh auth status` only proves local GitHub identity; `wr4pped.dev` is a different backend that needs its own proof before it will associate a gist with an account.
 
 1. `POST https://wr4pped.dev/api/auth/device/start` with body `{}`. Response: `{device_code, user_code, verification_uri, expires_in, interval}` (see `references/api.md`).
-2. Show the user the `user_code` and `verification_uri` plainly and pause — this is a blocking, explained step, not silent background polling:
+2. If `verification_uri` comes back as a bare path starting with `/` (the server returns one when its public base URL isn't configured), prefix `https://wr4pped.dev`. Show the user the `user_code` and `verification_uri` plainly and pause — this is a blocking, explained step, not silent background polling:
    ```
    To finish publishing, open https://wr4pped.dev/device and enter code: ABCD-1234
    ```

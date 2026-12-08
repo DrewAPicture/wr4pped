@@ -27,6 +27,7 @@ Response `200`:
 
 - `device_code` — long opaque string, used only by the polling endpoint, never shown to the user.
 - `user_code` — short human-typeable code, shown to the user, entered at `verification_uri`.
+- `verification_uri` — absolute when the server has its public base URL configured; otherwise a bare path (`/device`), which the skill prefixes with `https://wr4pped.dev`.
 - `expires_in` — seconds until this device code is no longer valid.
 - `interval` — minimum seconds between polls.
 
