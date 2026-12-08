@@ -40,7 +40,7 @@ Create a **secret** gist (no `--public`) holding exactly one file, `verifyFile`,
 printf '%s\n' "$verifyContent" | gh gist create --filename wr4pped-verify.txt -
 ```
 
-`--filename` names content read from stdin. `gh` prints the gist URL; the id is its last path segment. Secret gists are unlisted but readable by anyone with the id, which is how the server reads it unauthenticated.
+`--filename` names content read from stdin. `gh` prints the gist URL; the id is its last path segment. Secret gists are unlisted but readable by anyone with the id, which is how the server can read it without any access to the user's account.
 
 ## 3. `POST /api/wraps/verify`
 
@@ -51,7 +51,9 @@ Request body:
 
 `gistId` may be a gist id or a gist URL.
 
-The server checks the challenge (exists, unused, unexpired, secret matches), fetches the gist from GitHub's API unauthenticated, requires `wr4pped-verify.txt` whose trimmed content equals `wr4pped-verify:<challenge>`, and records the gist owner's numeric id and login. The challenge is then used up: a second verify with it gets `400 invalid_challenge`.
+The server checks the challenge (exists, unused, unexpired, secret matches), fetches the gist from GitHub's API (authenticated only as the wr4pped.dev OAuth app, for its higher rate limit; that grants no access to anyone's account), requires `wr4pped-verify.txt` whose trimmed content equals `wr4pped-verify:<challenge>`, and records the gist owner's numeric id and login. The challenge is then used up: a second verify with it gets `400 invalid_challenge`.
+
+Each verify that gets past the challenge and secret checks spends one of the challenge's **5 attempts** before the GitHub fetch, whatever the outcome (`gist_not_found`, `verification_failed`, `github_unavailable`). After 5, the challenge is unusable and every further verify gets `400 invalid_challenge`: start over with a new challenge (and a new gist). The skill's script spends at most 2 attempts per run (the first try and its one `gist_not_found` retry).
 
 Response `200`:
 ```json
@@ -63,7 +65,7 @@ Response `200`:
 
 Errors:
 - `400 invalid_request` — `gistId` is missing or isn't a gist id or URL.
-- `400 invalid_challenge` — the challenge is unknown, expired, already used, or the secret doesn't match (the server doesn't say which). Start over with a new challenge.
+- `400 invalid_challenge` — the challenge is unknown, expired, already used, out of attempts (5 per challenge, see above), or the secret doesn't match (the server doesn't say which). Start over with a new challenge.
 - `404 gist_not_found` — GitHub returned 404 for the gist. A just-created gist can take a few seconds to be readable; the skill waits 5 seconds and retries once.
 - `422 verification_failed` — the gist has no `wr4pped-verify.txt`, or its content isn't `wr4pped-verify:<challenge>`.
 - `502 github_unavailable` — the server couldn't reach GitHub or GitHub refused the request (rate limit, outage, timeout). Retry later.
