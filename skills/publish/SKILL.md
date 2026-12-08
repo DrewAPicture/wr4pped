@@ -45,13 +45,14 @@ Naming convention: gist **description** is `wr4pped-<login>-<year>`; gist **file
 
 **The gist must be public, not secret.** `wr4pped.dev` only ever fetches gists unauthenticated (no scopes, no token) — a secret gist would 404 when the server tries to fetch it. `gh gist edit` can't change a gist's visibility, so never pick a secret gist as the one to update, even if its description matches.
 
-**The gist must hold `<login>-<year>.json` and no other `.json` file.** `gh gist edit --filename` fails on a gist that has no file by that name, and `wr4pped.dev` reads the first `.json` file in the gist, so another `.json` file could be the one it validates. A gist that doesn't meet this (renamed or extra files, e.g. one made by hand) doesn't count as a match in 4b or 4c: leave it alone and create a new one.
+**The gist must hold `<login>-<year>.json` and no other `.json` file.** `gh gist edit --filename` fails on a gist that has no file by that name, and `wr4pped.dev` reads the first `.json` file in the gist, so another `.json` file could be the one it validates. `wr4pped.dev` matches the extension case-insensitively, so count any file name ending in `.json` in any case (`.JSON`, `.Json`) as a `.json` file here. A gist that doesn't meet this (renamed or extra files, e.g. one made by hand) doesn't count as a match in 4b or 4c: leave it alone and create a new one.
 
 ### 4a. Skip if nothing has changed since the last successful publish
 
 Do this first, before any network call. Compute the JSON file's SHA-256 and look up the entry keyed `<login>-<year>` in `<this skill's base directory>/output/gists.json`. Its `contentHash` is only ever written by Step 6, after `wr4pped.dev` accepted the publish, so it means "the content that is live on wr4pped.dev".
 
-- If the entry has a `contentHash` equal to the current hash **and** a `wr4ppedUrl`, skip Steps 4b–6: tell the user this year's data hasn't changed since the last publish (showing the stored `wr4ppedUrl` and `lastPublishedAt`), and stop here.
+- If the entry has a `contentHash` equal to the current hash **and** a `wr4ppedUrl`, skip Steps 4b–6: tell the user this year's data hasn't changed since the last publish (showing the stored `wr4ppedUrl` and `lastPublishedAt`), and stop here. Add that this check only looks at this machine's record of its last publish, not at what `wr4pped.dev` is showing, so if they published from another machine since then (or the page shows something else), they can ask to publish again anyway.
+- If the user asked to publish again anyway (in the invocation or after that message), skip this check and continue.
 - Otherwise (no entry, no `contentHash`, a different hash, or no `wr4ppedUrl`), continue. This also covers a previous run that updated the gist but failed to link it on `wr4pped.dev` (denied, expired, server error): that run never wrote `contentHash`, so re-running goes through the whole flow again.
 
 ### 4b. Check the cached gist id
@@ -59,21 +60,23 @@ Do this first, before any network call. Compute the JSON file's SHA-256 and look
 If the state entry has a `gistId` from a prior run, verify it still resolves, is public, and has the right files:
 
 ```
-gh api gists/<gistId> --jq '{id, public, owner: .owner.login, files: (.files | keys)}'
+gh api gists/<gistId> --jq '{id, public, owner: .owner.login, html_url, files: (.files | keys)}'
 ```
 
 - Resolves with `public: true`, `owner` equal to Step 2's `login` (compared case-insensitively), and `files` includes `<login>-<year>.json` with no other `.json` file → this is an **update** (Step 4d).
 - 404s (deleted, or a stale/corrupted id), resolves with `public: false`, belongs to another account, or fails the file check → fall through to the scan in 4c before giving up; don't jump straight to "create."
+- Fails any other way (a 5xx, a rate limit, a network error) → stop and tell the user to retry later (see Error Handling). That says nothing about whether the gist exists, so don't treat it as not found: carrying on could create a duplicate gist.
 
 ### 4c. Fall back to scanning your gists when the cache is missing or stale
 
 ```
-gh api gists --paginate --jq '.[] | {id, description, public, files: (.files | keys)}'
+gh api gists --paginate --jq '.[] | {id, description, public, html_url, files: (.files | keys)}'
 ```
 
 Look for a gist whose description exactly matches `wr4pped-<login>-<year>`, whose `public` is `true`, and whose `files` include `<login>-<year>.json` with no other `.json` file.
 
 - Found → **update** (Step 4d), and backfill the state file with this gist's id (self-healing the cache).
+- The scan itself fails (a 5xx, a rate limit, a network error) → stop and tell the user to retry later, the same as in 4b; don't create a gist on an incomplete scan.
 - Not found → **create** (Step 4e). If a gist with that description exists but is *secret* or fails the file check, leave it alone and tell the user in one line why you're creating a new one (`wr4pped.dev` can't read secret gists, or it reads the wrong file when the expected one is missing or another `.json` file is present).
 
 ### 4d. Update
@@ -94,7 +97,7 @@ gh gist create <path-to-json-file> --desc "wr4pped-<login>-<year>" --public
 
 ### 4f. Record the gist in the state file
 
-After either path, write/refresh the state file entry's `gistId`, `gistUrl` and `description`. Don't touch `contentHash`, `lastPublishedAt` or `wr4ppedUrl` here — only Step 6 writes those, once `wr4pped.dev` has accepted the publish.
+After either path, write/refresh the state file entry's `gistId`, `gistUrl` and `description`. On an update, `gistUrl` is the gist's `html_url` from 4b or 4c; on a create, it's the URL `gh gist create` printed. Don't touch `contentHash`, `lastPublishedAt` or `wr4ppedUrl` here — only Step 6 writes those, once `wr4pped.dev` has accepted the publish.
 
 ## Step 5: Device-flow authentication against wr4pped.dev
 
@@ -118,14 +121,17 @@ This is a **separate auth step from `gh`** — `gh auth status` only proves loca
 3. If `verification_uri` comes back as a bare path starting with `/` (the server returns one when its public base URL isn't configured), prefix `https://wr4pped.dev`. Show the user the `user_code` and `verification_uri` plainly and pause — this is a blocking, explained step, not silent background polling:
    ```
    To finish publishing, open https://wr4pped.dev/device and enter code: ABCD-1234
+   If it asks you to sign in first, sign in with GitHub, then open https://wr4pped.dev/device again and enter the code there.
    ```
-4. Poll. This command polls every `interval` seconds for up to about 110 seconds per call (it stops early enough that a last sleep plus a slow request still finishes inside the Bash tool's default 120-second timeout; don't run it in the background), then prints only the HTTP status and the response's `status`, `login` and `error`. On `approved` it writes the token straight into an `Authorization` header file in the work directory, which Step 6's `curl` reads, and the raw response is deleted:
+   Keep the second line: approving needs a `wr4pped.dev` login, and after signing in the site lands on its dashboard, not back on the device page, so a first-time or signed-out user has to go back to it.
+4. Poll. This command polls every `interval` seconds (kept between 1 and 60; 5 if missing or not a whole number) for up to about 110 seconds per call (it stops early enough that a last sleep plus a slow request still finishes inside the Bash tool's default 120-second timeout; don't run it in the background), then prints only the HTTP status and the response's `status`, `login` and `error`. On `approved` it writes the token straight into an `Authorization` header file in the work directory, which Step 6's `curl` reads, and the raw response is deleted:
    ```
    W='<work-dir>'; umask 077
    while :; do
-     iv=$(cat "$W/interval" 2>/dev/null); case "$iv" in ''|*[!0-9]*) iv=5;; esac
+     iv=$(cat "$W/interval" 2>/dev/null); case "$iv" in [1-9]|[1-5][0-9]|60) ;; ''|*[!0-9]*) iv=5;; 0|00) iv=1;; *) iv=60;; esac
      [ $((SECONDS + iv + 30)) -lt 110 ] || break
      sleep "$iv"
+     rm -f "$W/poll.json"
      http=$(jq -c '{device_code}' "$W/start.json" | curl -sS --max-time 30 -X POST https://wr4pped.dev/api/auth/device/poll -H 'Content-Type: application/json' --data-binary @- -o "$W/poll.json" -w '%{http_code}') || { http=network_error; break; }
      st=$(jq -r '.status // empty' "$W/poll.json" 2>/dev/null)
      if [ "$http" = 429 ]; then echo $(( iv + 5 < 60 ? iv + 5 : 60 )) > "$W/interval"; elif [ "$http" != 200 ] || [ "$st" != pending ]; then break; fi
