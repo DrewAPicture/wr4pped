@@ -102,7 +102,7 @@ finish() {
     if derr=$(gh api -X DELETE "gists/$gist" 2>&1); then
       echo "cleanup: deleted verification gist $gist"
     else
-      echo "cleanup: FAILED to delete verification gist $gist ($(printf '%s' "$derr" | head -c 200)); delete it with: gh api -X DELETE gists/$gist"
+      echo "cleanup: FAILED to delete verification gist $gist ($(printf '%s' "$derr" | head -c 200)); delete it with: gh api --hostname github.com -X DELETE gists/$gist"
     fi
     gist=
   fi
@@ -222,13 +222,13 @@ What it does, in order:
 
 Every `curl` call has `--max-time 30`. A `429 rate_limited` with a `Retry-After` of up to 60 seconds is waited out and retried once, at any step (also when it answers the verify retry after `gist_not_found` or the publish retry after `409`). Those limits keep a worst-case run (every request near its 30-second limit, every step waiting out a 60-second `Retry-After`) well inside the 10-minute Bash timeout. The script prints one line per step (with the server's error `code` and `message` on a failure), then `url`, `importedAt` and `updated` on success, a `cleanup:` line if a gist was created, and as its last line `result: <outcome>`. The challenge `secret` and the `publishCode` are short-lived and single use; the script keeps them in shell variables, never writes them to a file, and never puts them on a command line (they reach `jq` through its environment and `curl` on stdin), so other local users can't read them from the process list. (It never names a variable `status` or `path`, which zsh reserves.)
 
-Before acting on the result, read the `cleanup:` line. If it says `FAILED`, tell the user the temporary verification gist is still in their account and give them the `gh api -X DELETE gists/<id>` command it printed (it's secret and only holds the challenge text, so it's harmless, just clutter). If the output shows `gist: created …` but no `cleanup:` line (the command was killed outright), run `gh api -X DELETE gists/<id>` yourself.
+Before acting on the result, read the `cleanup:` line. If it says `FAILED`, tell the user the temporary verification gist is still in their account and give them the `gh api --hostname github.com -X DELETE gists/<id>` command it printed (it's secret and only holds the challenge text, so it's harmless, just clutter). If the output shows `gist: created …` but no `cleanup:` line (the command was killed outright), run `gh api --hostname github.com -X DELETE gists/<id>` yourself.
 
 If the output ends without a `gist: created …` line but the run was stopped after `challenge: ok` (a `result: interrupted` line, or no `result:` line at all), it may have been stopped while `gh gist create` was running: the gist may exist, but its id was never printed, so the script couldn't delete it. Tell the user to look for it and delete it themselves:
 
 ```
-gh gist list --secret --limit 100 | grep 'wr4pped.dev publish verification'
-gh api -X DELETE gists/<id>
+GH_HOST=github.com gh gist list --secret --limit 100 | grep 'wr4pped.dev publish verification'
+gh api --hostname github.com -X DELETE gists/<id>
 ```
 
 `gh gist list` doesn't show file names, so this matches the gist's description, `wr4pped.dev publish verification (temporary)`; the first column of a matching line is the id. Such a gist holds only `wr4pped-verify.txt` with the challenge text, so it's harmless, just clutter.
@@ -238,7 +238,7 @@ Act on the `result:` line:
 - `published` → go to Step 6.
 - `not_deployed` → `wr4pped.dev` answered `404` with a non-JSON page ("Cannot POST …"): this deployment doesn't support publishing from the skill yet. Tell the user publishing isn't live on `wr4pped.dev` yet and to try again later; stop. Nothing was published.
 - `network_error` → `curl` couldn't reach `wr4pped.dev` or timed out (its message is printed). If `gh` works, it's `wr4pped.dev` that's unreachable; suggest retrying later and stop.
-- `gist_create_failed` → `gh` couldn't create the gist (its message is printed). A missing `gist` scope (a `403`/`404`, or a message mentioning the scope) → `gh auth refresh -h github.com -s gist`, then re-run; a GitHub rate limit → report the reset time (`gh api rate_limit --jq .resources.core`); otherwise report `gh`'s message. Stop.
+- `gist_create_failed` → `gh` couldn't create the gist (its message is printed). A missing `gist` scope (a `403`/`404`, or a message mentioning the scope) → `gh auth refresh -h github.com -s gist`, then re-run; a GitHub rate limit → report the reset time (`gh api --hostname github.com rate_limit --jq .resources.core`); otherwise report `gh`'s message. Stop.
 - `login_mismatch` → `wr4pped.dev` verified the gist as belonging to a different login than Step 2's (e.g. the `gh` account changed while the skill was running). Nothing was published. Tell the user both logins and to check `gh auth status`; stop.
 - `challenge_failed`, `verify_failed`, `publish_failed` → act on the printed HTTP status and error code, per Error Handling below. Never report a generic failure. One exception: `publish: HTTP 200, response: …` means `wr4pped.dev` accepted the request but answered without a usable `url`/`importedAt`, so the publish may well have gone through. Tell the user to check `https://wr4pped.dev/<login>/gh/<year>`, don't record anything in Step 6, and stop.
 - `interrupted` → the script was stopped before it finished; nothing is known to have been published. If there's no `cleanup:` line, check for a stray verification gist as described above. Re-run Step 5 if the user wants to continue.
