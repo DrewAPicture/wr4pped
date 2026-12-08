@@ -1,27 +1,27 @@
 ---
 name: review-loop
-description: Run a wr4pped PR through the review loop. Each round uses the code-review skill, then fixes critical and important findings, and rounds repeat until one comes back clean. Then merge. Use when asked to "run it through the review loop" or to review, fix and merge a PR.
+description: Maintainer tool for the DrewAPicture/wr4pped repo only. Runs a wr4pped PR through the review loop. Each round uses the code-review skill, then fixes critical and important findings, and rounds repeat until one comes back clean. Then merge. Use only when working in the wr4pped repo and asked to "run it through the review loop".
 ---
 
 # The review loop
 
 Adapted from the loop Drew uses on ishList. If Drew says "run it through the review loop", that also approves the merge at the end. Nothing else needs asking, except the items under "Stop and ask Drew".
 
-This repo is a Claude Code plugin: the shipped skills live in `skills/<name>/` (`SKILL.md`, `README.md`, `references/`), and `.claude-plugin/` holds the plugin and marketplace manifests. This `review-loop` skill lives in `.claude/skills/` so it stays a repo tool and isn't shipped with the plugin.
+This repo is a Claude Code plugin: the shipped skills live in `skills/<name>/` (`SKILL.md`, `README.md`, `references/`), and `.claude-plugin/` holds the plugin and marketplace manifests. This `review-loop` skill lives in `.claude/skills/` so the plugin (README Option A, which loads `skills/`) doesn't ship it. `npx skills` (README Option B) also scans `.claude/skills/`, so it can still list this skill to someone installing from the repo without `--skill github`. That's why its description limits it to this repo.
 
 ## Steps
 
 1. **Start from a working PR.** There is no test suite or CI, so the fast checks are manual. Before pushing, run what applies to the change:
    - `.claude-plugin/*.json` and any changed `references/*.json`: parse with `node -e 'JSON.parse(require("fs").readFileSync(process.argv[1]))' <file>` (or `jq . <file>`).
    - Changed `SKILL.md`: the YAML front matter still parses, and `name` matches the skill's folder.
-   - Changed theme templates (`skills/<name>/references/templates/*.html`): fill one with that skill's `references/example.json` the way `SKILL.md` describes, open it in a headless browser, and check it renders with no console errors.
+   - Changed theme templates (`skills/<name>/references/templates/*.html`): fill each changed template (all five when the shared data-binding JS or DOM changes, since SKILL.md Step 7 keeps them identical) with that skill's `references/example.json` the way `SKILL.md` describes, open it in a headless browser, and check it renders with no console errors.
    - Changed `gh` commands or GraphQL queries in a `SKILL.md`: run them for real against the reviewer's own account and check the output shape still matches what later steps expect.
-2. **Each round runs in a subagent.** Give it the PR number, the branch, what the PR does and these rules. It runs the `code-review` skill at level `high` on the diff against `main`. Since most of this repo is instructions for an agent, a finding counts as important when it would make the skill produce wrong numbers, skip data, break a template, or contradict another step.
+2. **Each round runs in a subagent.** Give it the PR number, the branch, what the PR does and these rules. It runs the `code-review` skill at level `high` on the diff against `origin/main`, after a `git fetch origin`. Since most of this repo is instructions for an agent, a finding counts as important when it would make the skill produce wrong numbers, skip data, break a template, contradict another step, or put repo or org names or other private data into the published dashboard or the cached JSON (SKILL.md Step 5 promises the blob holds none).
 3. **The same subagent fixes every critical or important finding.** It checks that each one is real, fixes it, re-runs the checks from step 1 on what it touched, then commits and pushes to the PR branch. It reports the findings and the fixes, lists the nits and optional findings without fixing them, and gives the pushed SHA, or says nothing changed.
 4. **Start a new round on the new head.** The loop ends when a round on the final commit finds nothing critical or important. A round that pushed fixes never counts as the clean round.
 5. **Security-sensitive PRs also get one `security-review` pass.** That means PRs that change which `gh` commands a skill runs or what auth it needs, what private-repo or work-account data ends up in the published output or the cached JSON, or how templates insert user data into HTML (escaping, scripts, outside URLs). Real findings from it get fixed the same way.
 6. **Stop after 8 rounds.** If round 8 still finds important issues, stop and ask Drew, with the open findings.
-7. **Bring the final head up to date.** If `main` has moved, merge it into the branch first and re-run the step 1 checks. Never rebase or force-push. The final head is the clean commit, or the merge of `main` right after it.
+7. **Bring the final head up to date.** Run `git fetch origin`. If `origin/main` has moved, merge it into the branch first and re-run the step 1 checks. Never rebase or force-push. The final head is the clean commit, or the merge of `origin/main` right after it.
 8. **Squash-merge the PR into `main`**, matching the repo's history. Then tell Drew the number of rounds, the important fixes in plain words, and any nits left open.
 
 ## Stop and ask Drew
