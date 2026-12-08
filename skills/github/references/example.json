@@ -1,8 +1,9 @@
 {
-  "_comment": "EXAMPLE / SCHEMA TEMPLATE — not real data. Do not overwrite this file at runtime. Copy its shape into data/<login>-<year>.json with real values instead. No repo or org names appear anywhere in this schema, by design — see SKILL.md Step 5.",
+  "kind": "github",
   "login": "example-user",
   "year": 2026,
-  "generatedAt": "2026-12-05T00:00:00Z",
+  "generatedAt": 1796428800,
+  "timeZone": "America/New_York",
   "isWorkProfile": false,
   "totals": {
     "contributions": 3495,
@@ -35,12 +36,6 @@
     "mergeRatio": 0.0582,
     "codeVelocity": 283.6
   },
-  "topCoAuthor": { "name": "Claude Opus 5.5", "email": "noreply@anthropic.com", "commits": 19 },
-  "coAuthors": [
-    { "name": "Claude Opus 5.5", "email": "noreply@anthropic.com", "commits": 19 },
-    { "name": "dependabot[bot]", "email": "49699333+dependabot[bot]@users.noreply.github.com", "commits": 12 },
-    { "name": "SemgrepAutoFix", "email": "security-bot@godaddy.com", "commits": 6 }
-  ],
   "aiCoAuthorship": {
     "individual": 1441,
     "claude": 19,
@@ -50,36 +45,30 @@
   "streaks": {
     "longest": {
       "days": 13,
-      "startDate": "2026-07-28",
-      "endDate": "2026-08-09"
+      "start": 208
     },
     "longestGap": {
       "days": 9,
-      "startDate": "2026-08-22",
-      "endDate": "2026-08-30"
+      "start": 233
     },
     "streakAtYearEnd": 0
   },
   "busiest": {
     "day": {
-      "date": "2026-09-30",
+      "day": 272,
       "count": 139
     },
     "week": {
-      "startDate": "2026-09-28",
+      "start": 270,
       "count": 412
     },
     "month": {
-      "name": "2026-10",
+      "month": 10,
       "count": 621
     }
   },
-  "firstCommit": {
-    "date": "2026-01-05T09:12:03-07:00"
-  },
-  "lastCommit": {
-    "date": "2026-12-04T16:47:21-07:00"
-  },
+  "firstCommitAt": 1767629523,
+  "lastCommitAt": 1796428041,
   "biggestCommit": {
     "additions": 1204,
     "deletions": 38,
@@ -87,33 +76,20 @@
   },
   "badges": {
     "workLifeBalance": {
-      "id": "WLB WARRIOR",
+      "id": "wlb-warrior",
       "weekendRatio": 0.034
     },
     "schedule": {
-      "id": "NIGHT OWL",
-      "bucket": "NIGHT",
+      "id": "night-owl",
       "share": 0.41
     },
     "polyglot": {
-      "id": "GENERALIST",
+      "id": "generalist",
       "languageCount": 3
     }
   },
-  "calendar": [
-    {
-      "date": "2026-01-01",
-      "count": 0,
-      "weekday": 4
-    }
-  ],
-  "methodologyNotes": [
-    "Reviews given is approximate — counts PRs reviewed, not individual review submissions (GitHub's search API has no direct review-event count).",
-    "Lines added/removed cover default-branch commits only; merge commits often report 0 additions/deletions by Git convention.",
-    "Schedule badge (Night Owl / Early Bird / Day Bee) is based on each commit's own local timezone offset, not UTC or the generating machine's local time.",
-    "Co-authored commits only count commits whose message carries a Co-authored-by trailer — this undercounts real pairing/collaboration that never got that trailer added.",
-    "AI co-authorship (Individual/Claude/Cursor/Codex) is matched by name/email pattern on co-author trailers and may miss a tool if its trailer format changes; Individual means no AI-tool trailer was found, not that no one else co-authored the commit."
-  ],
+  "calendar": [0, 7, 5, 3, 1, 8, 6, 4, 2, 0, 7, 0, 3, 1, 8, 6, 4, 2, 0, 7, 5, 3, 0, 8, 6, 4, 2, 0, 7, 5, 3, 1, 8, 0, 4, 2, 0, 7, 5, 3, 1, 8, 6, 4, 0, 0, 7, 5, 3, 1, 8, 6, 4, 2, 0, 0, 5, 3, 1, 8, 6, 4, 2, 0, 7, 5, 0, 1, 8, 6, 4, 2, 0, 7, 5, 3, 1, 0, 6, 4, 2, 0, 7, 5, 3, 1, 8, 6, 0, 2, 0, 7, 5, 3, 1, 8, 6, 4, 2, 0, 7, 5, 3, 1, 8, 6, 4, 2, 0, 7, 0, 3, 1, 8, 6, 4, 2, 0, 7, 5, 3, 0, 8, 6, 4, 2, 0, 7, 5, 3, 1, 8, 0, 4, 2, 0, 7, 5, 3, 1, 8, 6, 4, 0, 0, 7, 5, 3, 1, 8, 6, 4, 2, 0, 0, 5, 3, 1, 8, 6, 4, 2, 0, 7, 5, 0, 1, 8, 6, 4, 2, 0, 7, 5, 3, 1, 0, 6, 4, 2, 0, 7, 5, 3, 1, 8, 6, 0, 2, 0, 7, 5, 3, 1, 8, 6, 4, 2, 0, 7, 5, 3, 1, 8, 6, 4, 2, 0, 7, 0, 3, 1, 8, 6, 4, 2, 0, 7, 5, 3, 0, 8, 6, 4, 2, 0, 7, 5, 3, 1, 8, 0, 4, 2, 0, 7, 5, 3, 1, 8, 6, 4, 0, 0, 7, 5, 3, 1, 8, 6, 4, 2, 0, 0, 5, 3, 1, 8, 6, 4, 2, 0, 7, 5, 0, 1, 8, 6, 4, 2, 0, 7, 5, 3, 1, 0, 6, 4, 2, 0, 7, 5, 3, 1, 8, 6, 0, 2, 0, 7, 5, 3, 1, 8, 6, 4, 2, 0, 7, 5, 3, 1, 8, 6, 4, 2, 0, 7, 0, 3, 1, 8, 6, 4, 2, 0, 7, 5, 3, 0, 8, 6, 4, 2, 0, 7, 5, 3, 1, 8, 0, 4, 2, 0, 7, 5, 3, 1, 8, 6, 4, 0, 0, 7, 5, 3, 1, 8, 6, 4, 2, 0, 0, 5, 3, 1, 8, 6, 4, 2, 0, 7, 5, 0, 1],
+  "weekdayCounts": [120, 540, 610, 705, 640, 480, 95],
   "languages": [
     {
       "name": "JavaScript",
@@ -166,44 +142,6 @@
       "linesAdded": 50,
       "linesRemoved": 4,
       "netLines": 46
-    }
-  ],
-  "topLanguageByLines": { "name": "JavaScript", "linesAdded": 31204, "linesRemoved": 6918 },
-  "weekdayDistribution": [
-    {
-      "name": "Sunday",
-      "count": 120,
-      "share": 0.0376
-    },
-    {
-      "name": "Monday",
-      "count": 540,
-      "share": 0.1693
-    },
-    {
-      "name": "Tuesday",
-      "count": 610,
-      "share": 0.1912
-    },
-    {
-      "name": "Wednesday",
-      "count": 705,
-      "share": 0.221
-    },
-    {
-      "name": "Thursday",
-      "count": 640,
-      "share": 0.2006
-    },
-    {
-      "name": "Friday",
-      "count": 480,
-      "share": 0.1505
-    },
-    {
-      "name": "Saturday",
-      "count": 95,
-      "share": 0.0298
     }
   ]
 }
