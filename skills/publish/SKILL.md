@@ -21,7 +21,7 @@ gh auth status -h github.com
 
 If this fails, tell the user to run `gh auth login` and stop — this skill needs `gh` for gist operations, not just identity.
 
-Also check `command -v curl >/dev/null && command -v jq >/dev/null` (check each name separately: `command -v curl jq` succeeds when only one of them exists): Steps 5 and 6 call `wr4pped.dev` with `curl` and use `jq` to keep the access token out of tool output. If either is missing, tell the user to install it and stop.
+Also check `command -v curl >/dev/null && command -v jq >/dev/null` (check each name separately: `command -v curl jq` succeeds when only one of them exists): Steps 5 and 6 call `wr4pped.dev` with `curl`, and Step 6's script uses `jq` to read and build JSON without printing the access token. If either is missing, tell the user to install it and stop.
 
 ```
 gh api graphql -f query='query { viewer { login } }'
@@ -99,74 +99,112 @@ gh gist create <path-to-json-file> --desc "wr4pped-<login>-<year>" --public
 
 After either path, write/refresh the state file entry's `gistId`, `gistUrl` and `description`. On an update, `gistUrl` is the gist's `html_url` from 4b or 4c; on a create, it's the URL `gh gist create` printed. Don't touch `contentHash`, `lastPublishedAt` or `wr4ppedUrl` here — only Step 6 writes those, once `wr4pped.dev` has accepted the publish.
 
-## Step 5: Device-flow authentication against wr4pped.dev
+## Step 5: Start the device flow against wr4pped.dev
 
 This is a **separate auth step from `gh`** — `gh auth status` only proves local GitHub identity; `wr4pped.dev` is a different backend that needs its own proof before it will associate a gist with an account.
 
-**Keep the secrets out of tool output and command lines.** The poll returns an `access_token`: a 30-day bearer token for the user's `wr4pped.dev` account. It must never appear in a command's output, in a command line (argv), in the chat, in `output/gists.json` or in any file other than the private work directory below. The `device_code` gets the same treatment (only `user_code` is ever shown to the user). The commands below do this by keeping both in files and having `jq` and `curl` read them from there; don't print those files, and don't substitute either value into a command yourself.
+**Never print the access token, and never write it to `output/gists.json` or any other file.** The poll in Step 6 returns an `access_token`: a 30-day bearer token for the user's `wr4pped.dev` account. Step 6's script keeps it only in a shell variable and hands it to `curl` on stdin, so it never appears in tool output, on a command line (argv), in the chat or on disk. Don't change the script in ways that print it, pass it as an argument, or save it. The `device_code` is less sensitive (single-use, expires 15 minutes after the start, and deleted by the server once a token is issued), so it may appear in the transcript and as an argument to Step 6's script; still, show the user only the `user_code`.
 
-1. Create a private work directory for this run:
+1. Start the flow:
    ```
-   umask 077 && W="$(mktemp -d "${TMPDIR:-/tmp}/wr4pped-publish.XXXXXX")" && chmod 700 "$W" && echo "$W"
+   curl -sS --max-time 30 -X POST https://wr4pped.dev/api/auth/device/start -H 'Content-Type: application/json' -d '{}' -w '\nHTTP %{http_code}\n'
    ```
-   Each Bash call is a fresh shell, so **keep the printed path in your working notes** and use it as `<work-dir>` in every later command (the path isn't secret; the files in it are). From here on, **delete it at the end of the run whatever the outcome** — success, denied, expired, an error, or any other stop: `rm -rf '<work-dir>'`.
-2. Start the flow. The response, `{device_code, user_code, verification_uri, expires_in, interval}` (see `references/api.md`), is saved to a file and only the non-secret fields are printed:
-   ```
-   W='<work-dir>'; umask 077
-   curl -sS --max-time 30 -X POST https://wr4pped.dev/api/auth/device/start -H 'Content-Type: application/json' -d '{}' -o "$W/start.json" -w 'HTTP %{http_code}\n'
-   jq '{user_code, verification_uri, expires_in, interval, error}' "$W/start.json" 2>/dev/null || { grep -q device_code "$W/start.json" && echo '(unparseable response withheld)' || head -c 500 "$W/start.json"; }
-   jq -r '.interval // 5' "$W/start.json" > "$W/interval.tmp" 2>/dev/null && mv "$W/interval.tmp" "$W/interval"
-   ```
-   Anything but `HTTP 200` with those fields → see Error Handling, and report the printed `error` object's `message` when there is one.
-3. If `verification_uri` comes back as a bare path starting with `/` (the server returns one when its public base URL isn't configured), prefix `https://wr4pped.dev`. Show the user the `user_code` and `verification_uri` plainly and pause — this is a blocking, explained step, not silent background polling:
+   A `HTTP 200` response is `{device_code, user_code, verification_uri, expires_in, interval}` (see `references/api.md`). Note the time: the code expires `expires_in` seconds (15 minutes) from now. Anything else → see Error Handling, and report the `error` object's `message` when there is one.
+2. If `verification_uri` comes back as a bare path starting with `/` (the server returns one when its public base URL isn't configured), prefix `https://wr4pped.dev`. Show the user the `user_code` and `verification_uri` right away, plainly — this is a blocking, explained step, not silent background polling:
    ```
    To finish publishing, open https://wr4pped.dev/device and enter code: ABCD-1234
    If it asks you to sign in first, sign in with GitHub, then open https://wr4pped.dev/device again and enter the code there.
    ```
    Keep the second line: approving needs a `wr4pped.dev` login, and after signing in the site lands on its dashboard, not back on the device page, so a first-time or signed-out user has to go back to it.
-4. Poll. This command polls every `interval` seconds (kept between 1 and 60; 5 if missing or not a whole number) for up to about 110 seconds per call (it stops early enough that a last sleep plus a slow request still finishes inside the Bash tool's default 120-second timeout; don't run it in the background), always polls at least once, then prints only the HTTP status and the response's `status`, `login` and `error`. On `approved` it writes the token straight into an `Authorization` header file in the work directory, which Step 6's `curl` reads, and the raw response is deleted:
-   ```
-   W='<work-dir>'; umask 077; t0=$SECONDS; n=0
-   while :; do
-     iv=$(cat "$W/interval" 2>/dev/null); case "$iv" in [1-9]|[1-5][0-9]|60) ;; ''|*[!0-9]*) iv=5;; 0|00) iv=1;; *) iv=60;; esac
-     [ "$n" = 0 ] || [ $((SECONDS - t0 + iv + 30)) -lt 110 ] || break
-     n=1
-     sleep "$iv"
-     rm -f "$W/poll.json"
-     http=$(jq -c '{device_code}' "$W/start.json" | curl -sS --max-time 30 -X POST https://wr4pped.dev/api/auth/device/poll -H 'Content-Type: application/json' --data-binary @- -o "$W/poll.json" -w '%{http_code}') || { http=network_error; rm -f "$W/poll.json"; break; }
-     st=$(jq -r '.status // empty' "$W/poll.json" 2>/dev/null)
-     if [ "$http" = 429 ]; then echo $(( iv + 5 < 60 ? iv + 5 : 60 )) > "$W/interval"; elif [ "$http" != 200 ] || [ "$st" != pending ]; then break; fi
-   done
-   echo "HTTP $http"
-   jq '{status, login, error}' "$W/poll.json" 2>/dev/null || { grep -q access_token "$W/poll.json" 2>/dev/null && echo '(unparseable response withheld)' || head -c 500 "$W/poll.json" 2>/dev/null; }
-   if [ "$http" = 200 ] && [ "$st" = approved ]; then jq -r '"Authorization: Bearer \(.access_token)"' "$W/poll.json" > "$W/auth-header"; fi
-   rm -f "$W/poll.json"
-   ```
-   (The variable is `st`, not `status`: on macOS the Bash tool runs zsh, where `status` is read-only and assigning it aborts the command.)
-   Then act on the result:
-   - `HTTP 200`, `"pending"` (or `HTTP 429`) → run the same command again. The server answers `"expired"` once the code's `expires_in` has passed, so this always ends.
-   - `"approved"` → the token is now in `<work-dir>/auth-header`. Cross-check the printed `login` against Step 2's local `gh` login, **case-insensitively** (the server compares logins that way). If they differ, warn the user plainly, delete the work directory and stop rather than proceeding silently. Give both likely causes: they approved under the wrong browser-logged-in account, or (after a GitHub rename) `wr4pped.dev` still holds their old login, since it only refreshes the login when they sign in there; signing out of `wr4pped.dev` and back in, then re-running, fixes that. Otherwise continue to Step 6.
-   - `"denied"` → stop. Tell the user plainly that the gist (Step 4) is still published and updated, but the `wr4pped.dev` link was not created — no auto-retry. (The server also answers `denied` if the approving account was deleted before the token was collected.)
-   - `"expired"` → stop. Same "gist is fine, linking isn't" distinction; suggest re-running the command for a fresh code. (An approval that isn't collected before the code expires also comes back `expired`.)
-   - Any other HTTP status or `network_error` → see Error Handling.
 
-   Run only one poll command at a time: the server hands the token out once, and a second poll after that gets `404 invalid_device_code`. The next run of this skill starts a fresh device flow; the token is never reused.
+## Step 6: Poll and publish
 
-## Step 6: Publish via the API
-
-`POST https://wr4pped.dev/api/wraps` with the `Authorization` header from `<work-dir>/auth-header` and body `{gistId, login, year}`, where `login` is the **poll's** `login` (the server checks it against the token's account, case-insensitively) and `year` is a number. The header is read from the file, so the token never appears on the command line; only the server's response is printed (it never contains the token):
+Run this one command, filling in the six arguments in order: the `device_code` and `interval` from Step 5, Step 2's `login`, the `gistId` from Step 4, the `year` (four digits), and the most seconds the script may run (`max-runtime`, below). Keep the quotes around each argument:
 
 ```
-W='<work-dir>'
-jq -n --arg gistId '<gistId>' --arg login '<poll login>' --argjson year <year> '{gistId: $gistId, login: $login, year: $year}' | curl -sS --max-time 60 -X POST https://wr4pped.dev/api/wraps -H @"$W/auth-header" -H 'Content-Type: application/json' --data-binary @- -o "$W/publish.json" -w 'HTTP %{http_code}\n'
-jq . "$W/publish.json" 2>/dev/null || head -c 500 "$W/publish.json"
+bash -s -- '<device_code>' '<interval>' '<login>' '<gistId>' '<year>' '<max-runtime>' <<'WR4PPED'
+if [ "$#" -ne 6 ]; then echo "usage: <device_code> <interval> <login> <gistId> <year> <max_runtime_seconds>"; exit 64; fi
+dc=$1; iv=$2; want=$3; gist=$4; year=$5; max=$6
+base=https://wr4pped.dev
+nl='
+'
+case "$year" in [0-9][0-9][0-9][0-9]) ;; *) echo "error: year must be four digits"; exit 64 ;; esac
+case "$max" in [1-9]|[1-9][0-9]|[1-9][0-9][0-9]|[1-9][0-9][0-9][0-9]) ;; *) echo "error: max_runtime must be 1-9999 seconds"; exit 64 ;; esac
+case "$iv" in ''|*[!0-9]*) iv=5 ;; esac
+iv=$(printf '%s' "$iv" | sed 's/^0*//')
+case "$iv" in '') iv=1 ;; [1-9]|[1-5][0-9]|60) ;; *) iv=60 ;; esac
+# Print a non-2xx/unexpected response: the error code/message when it has one; otherwise its
+# start, unless it mentions access_token (e.g. a cut-off approval), which is withheld.
+describe() {
+  if printf '%s' "$1" | jq -e '.error | type == "object"' >/dev/null 2>&1; then
+    printf '%s' "$1" | jq -r '"error: \(.error.code // "?"): \(.error.message // "")"'
+  elif printf '%s' "$1" | grep -q access_token; then
+    echo "response withheld (unexpected, and it mentions access_token)"
+  else
+    printf 'response: %s\n' "$(printf '%s' "$1" | head -c 300)"
+  fi
+}
+lc() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
+req=$(jq -nc --arg dc "$dc" '{device_code: $dc}')
+t0=$SECONDS; n=0; outcome=
+while :; do
+  # Stop before a poll that, with its sleep, the poll (15s) and a publish (30s), could overrun max.
+  if [ "$n" -gt 0 ] && [ $((SECONDS - t0 + iv + 45)) -gt "$max" ]; then outcome=pending; break; fi
+  n=$((n + 1))
+  sleep "$iv"
+  resp=$(printf '%s' "$req" | curl -sS --max-time 15 -X POST "$base/api/auth/device/poll" -H 'Content-Type: application/json' --data-binary @- -w "$nl%{http_code}") || { outcome=network_error; break; }
+  http=${resp##*"$nl"}; body=${resp%"$nl"*}; resp=
+  st=$(printf '%s' "$body" | jq -r '.status? // empty' 2>/dev/null)
+  if [ "$http" = 429 ]; then iv=$((iv + 5)); if [ "$iv" -gt 60 ]; then iv=60; fi; continue; fi
+  if [ "$http" = 200 ] && [ "$st" = pending ]; then continue; fi
+  break
+done
+if [ "$outcome" = network_error ]; then echo "poll: network error (curl's message is above)"; echo "result: network_error"; exit 0; fi
+if [ "$outcome" = pending ]; then echo "poll: still pending after $n poll(s)"; echo "result: pending"; exit 0; fi
+if [ "$http" != 200 ]; then echo "poll: HTTP $http"; describe "$body"; echo "result: poll_failed"; exit 0; fi
+case "$st" in
+  approved) ;;
+  denied|expired) echo "poll: $st"; echo "result: $st"; exit 0 ;;
+  *) echo "poll: HTTP 200, unexpected response"; describe "$body"; echo "result: poll_failed"; exit 0 ;;
+esac
+tok=$(printf '%s' "$body" | jq -r '.access_token? // empty' 2>/dev/null)
+got=$(printf '%s' "$body" | jq -r '.login? // empty' 2>/dev/null)
+body=
+if [ -z "$tok" ] || [ -z "$got" ]; then echo "poll: approved, but the response had no access token or login"; echo "result: poll_failed"; exit 0; fi
+if [ "$(lc "$got")" != "$(lc "$want")" ]; then
+  tok=; echo "poll: approved by wr4pped.dev login '$got', expected '$want'; not publishing"; echo "result: login_mismatch"; exit 0
+fi
+echo "poll: approved (login $got)"
+pub=$(jq -nc --arg gistId "$gist" --arg login "$got" --argjson year "$year" '{gistId: $gistId, login: $login, year: $year}')
+# The header goes to curl on stdin (-H @-), so the token is never in argv or a file.
+resp=$(printf 'Authorization: Bearer %s\n' "$tok" | curl -sS --max-time 30 -X POST "$base/api/wraps" -H @- -H 'Content-Type: application/json' --data "$pub" -w "$nl%{http_code}") || { tok=; echo "publish: network error (curl's message is above)"; echo "result: publish_network_error"; exit 0; }
+tok=
+http=${resp##*"$nl"}; body=${resp%"$nl"*}; resp=
+echo "publish: HTTP $http"
+if [ "$http" = 200 ] && printf '%s' "$body" | jq -e '.url | type == "string"' >/dev/null 2>&1; then
+  printf '%s' "$body" | jq -r '"url: \(.url)", "importedAt: \(.importedAt)", "updated: \(.updated)"'
+  echo "result: published"
+else
+  describe "$body"; echo "result: publish_failed"
+fi
+WR4PPED
 ```
 
-Then delete the work directory (`rm -rf '<work-dir>'`) whether the publish succeeded or failed.
+What it does: it polls `POST /api/auth/device/poll` every `interval` seconds (kept between 1 and 60; 5 if not a whole number; 5 seconds more after a `429 slow_down`), always at least once. On `approved` it checks the poll's `login` against Step 2's login, case-insensitively (the server compares logins that way), and if they match it immediately sends `POST /api/wraps` with body `{gistId, login, year}`, where `login` is the **poll's** login (the server checks it against the token's account, case-insensitively) and `year` is a number. It prints only the poll outcome, the publish's HTTP status, and the returned `url`, `importedAt` and `updated` or the server's error `code` and `message` (a response that isn't the expected JSON is shown truncated, or withheld if it mentions `access_token`), then a last line `result: <outcome>`. (The script never names a variable `status`: on macOS the Bash tool runs zsh, where `status` is read-only.)
 
-On success (`HTTP 200`): `{url, importedAt, updated}` — this `url` is the shareable `wr4pped.dev` link (`/<login>/gh/<year>`, with GitHub's casing of the login); if it comes back as a bare path starting with `/`, prefix `https://wr4pped.dev`. Now, and only now, write the state file entry's `wr4ppedUrl`, `lastPublishedAt` (the `importedAt` value) and `contentHash` (the hash computed in Step 4a). Writing `contentHash` only here is what lets Step 4a's skip mean "already live on wr4pped.dev". Never write the token to the state file.
+**Runtime.** The script stops before any poll that, with its sleep and the time a poll and a publish request may take (15 and 30 seconds), could run past `max-runtime` seconds from its own start; it doesn't count time spent in earlier runs. In Claude Code, run it with the Bash tool's `timeout` set to `600000` (10 minutes) and `max-runtime` `540`. In an agent whose commands are cut off sooner, pass a `max-runtime` about 20 seconds below that limit. Don't run it in the background, and run only one at a time: the server hands the token out once, and a second poll after that gets `404 invalid_device_code`. The token lives only for the duration of the script; the next run of this skill starts a fresh device flow.
 
-Handle errors specifically (see `references/api.md` and Error Handling below) — never report a generic failure.
+Act on the `result:` line:
+- `published` → success. The printed `url` is the shareable `wr4pped.dev` link (`/<login>/gh/<year>`, with GitHub's casing of the login); if it's a bare path starting with `/`, prefix `https://wr4pped.dev`. Now, and only now, write the state file entry's `wr4ppedUrl`, `lastPublishedAt` (the printed `importedAt`) and `contentHash` (the hash computed in Step 4a). Writing `contentHash` only here is what lets Step 4a's skip mean "already live on wr4pped.dev". Never write the token to the state file. Then go to Step 7, using `updated` (`true` means an earlier publish for this year was overwritten).
+- `pending` → the user hasn't approved yet. If the code hasn't expired (15 minutes from Step 5's start), run the same command again with the same `device_code`. If it has expired, start over from Step 5 with a fresh code; it's fine to just run the command again too, since the server then answers `expired`.
+- `login_mismatch` → the code was approved by a different `wr4pped.dev` account than Step 2's `gh` login; nothing was published. Warn the user plainly and stop rather than proceeding silently. Give both likely causes: they approved under the wrong browser-logged-in account, or (after a GitHub rename) `wr4pped.dev` still holds their old login, since it only refreshes the login when they sign in there; signing out of `wr4pped.dev` and back in, then re-running, fixes that.
+- `denied` → the user denied the code (or the approving account was deleted before the token was collected). Tell the user plainly that the gist (Step 4) is still published and updated, but the `wr4pped.dev` link was not created. Don't retry on your own; if the user wants to try again, start over from Step 5 with a fresh code.
+- `expired` → same "gist is fine, linking isn't" distinction; start over from Step 5 with a fresh code if the user wants to continue. (An approval that isn't collected before the code expires also comes back `expired`.)
+- `poll_failed` → the poll got an error (`HTTP <code>` and the error are printed) or an approval the script couldn't read. See Error Handling. If the code was already approved, the server may have handed out the token already, so start over from Step 5 rather than re-running with the same code.
+- `network_error` (poll) or `publish_network_error` → `curl` couldn't reach `wr4pped.dev` or timed out; see Error Handling.
+- `publish_failed` → the publish returned an error; act on the printed HTTP status and error code (see `references/api.md` and Error Handling below) — never report a generic failure.
+
+If the script prints a `usage:` or `error:` line before polling, an argument was missing or malformed (e.g. a `year` that isn't four digits); fix it and run it again.
 
 ## Step 7: Report back
 
@@ -178,16 +216,14 @@ Tell the user, briefly:
 
 ## Error handling
 
-Whenever the run stops after Step 5 created the work directory, delete it first (`rm -rf '<work-dir>'`).
-
 - **No `gh` auth** → `gh auth login`, stop (Step 2).
 - **`curl` or `jq` missing** → tell the user to install it, stop (Step 2).
 - **No `gist` scope** → `gh auth refresh -h github.com -s gist`, stop, let the user re-run (Step 4).
 - **No internet / `gh` network failure** → surface the underlying error, suggest checking connectivity, stop. Don't retry in a tight loop.
-- **Poll `429 slow_down`** → add 5 seconds to the polling interval and keep polling (RFC 8628); Step 5's poll command does this. The current server doesn't send it, but handle it if it appears.
-- **Poll `404 invalid_device_code`** → the code is unknown or was already used (the server deletes it when it hands out the token, so a second poll after `approved` gets this). Stop and suggest re-running for a fresh code.
-- **Device-flow denied** → gist still published, `wr4pped.dev` link not created; no auto-retry (Step 5).
-- **Device code expired** → same distinction as denied; suggest re-running for a fresh code (Step 5).
+- **Poll `429 slow_down`** → add 5 seconds to the polling interval and keep polling (RFC 8628); Step 6's script does this. The current server doesn't send it, but handle it if it appears.
+- **Poll `404 invalid_device_code`** → the code is unknown or was already used (the server deletes it when it hands out the token, so a second poll after `approved` gets this). Stop and suggest starting over (Step 5) for a fresh code.
+- **Device-flow denied** → gist still published, `wr4pped.dev` link not created; no auto-retry (Step 6).
+- **Device code expired** → same distinction as denied; start over from Step 5 for a fresh code (Step 6).
 - **`404` with a non-JSON body (an HTML "Cannot POST" page) from `/api/auth/device/start` or `/api/wraps`** → this `wr4pped.dev` deployment doesn't support publishing from the skill yet. Tell the user the gist is still published, and that they can link it by pasting the gist URL into the wr4pped.dev dashboard instead; stop.
 - **`500 internal_error` from any `wr4pped.dev` endpoint** → treat as "`wr4pped.dev` unreachable / 5xx" below.
 - **Gist API rate limit** → report the reset time (`gh api rate_limit --jq .resources.core`), stop; don't spin-retry.

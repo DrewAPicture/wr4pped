@@ -27,7 +27,7 @@ Response `200`:
 }
 ```
 
-- `device_code` — long opaque string, used only by the polling endpoint, never shown to the user.
+- `device_code` — long opaque string, used only by the polling endpoint. Single-use (deleted once a token is issued) and short-lived, so the skill may pass it as a script argument, but only `user_code` is shown to the user.
 - `user_code` — short human-typeable code, shown to the user, entered at `verification_uri`.
 - `verification_uri` — absolute when the server has its public base URL configured; otherwise a bare path (`/device`), which the skill prefixes with `https://wr4pped.dev`.
 - `expires_in` — seconds until this device code is no longer valid.
@@ -44,7 +44,7 @@ Request body:
 
 Response `200` (always, for the normal states — switch on `status`):
 - `{"status": "pending"}`
-- `{"status": "approved", "access_token": "opaque-session-token", "token_type": "bearer", "login": "octocat"}` — cross-check `login` against the local `gh` identity before proceeding. Returned once: the server deletes the device code after this response, so a later poll with the same code gets `404 invalid_device_code`. The token is valid for 30 days. The skill never prints it or puts it on a command line: it goes straight into an `Authorization` header file in a private (`700`) temp directory, which is deleted at the end of the run (SKILL.md Step 5).
+- `{"status": "approved", "access_token": "opaque-session-token", "token_type": "bearer", "login": "octocat"}` — cross-check `login` against the local `gh` identity before proceeding. Returned once: the server deletes the device code after this response, so a later poll with the same code gets `404 invalid_device_code`. The token is valid for 30 days. The skill never prints it, puts it on a command line or writes it to a file: its poll-and-publish script keeps it in a shell variable and passes the `Authorization` header to `curl` on stdin for the publish call straight after (SKILL.md Step 6).
 - `{"status": "denied"}` — the user denied the code, or the account that approved it was deleted before the token was collected.
 - `{"status": "expired"}` — the code expired, including an approval that wasn't collected before the code's `expires_in` ran out.
 
