@@ -103,7 +103,7 @@ Errors:
 Delete the verification gist afterwards, whether the publish succeeded or failed:
 
 ```
-gh api -X DELETE gists/<gistId>
+gh api --hostname github.com -X DELETE gists/<gistId>
 ```
 
 (`gh gist delete <gistId> --yes` does the same on recent `gh`, but older releases don't have `--yes`.)
