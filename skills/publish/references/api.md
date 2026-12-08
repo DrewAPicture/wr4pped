@@ -62,6 +62,7 @@ Response `200`:
 - `login` — the gist owner's login, in GitHub's casing. The skill checks it against the local `gh` login, case-insensitively.
 
 Errors:
+- `400 invalid_request` — `gistId` is missing or isn't a gist id or URL.
 - `400 invalid_challenge` — the challenge is unknown, expired, already used, or the secret doesn't match (the server doesn't say which). Start over with a new challenge.
 - `404 gist_not_found` — GitHub returned 404 for the gist. A just-created gist can take a few seconds to be readable; the skill waits 5 seconds and retries once.
 - `422 verification_failed` — the gist has no `wr4pped-verify.txt`, or its content isn't `wr4pped-verify:<challenge>`.
@@ -90,7 +91,8 @@ The publish is an upsert keyed by the GitHub account (numeric id) and year, so r
 Errors:
 - `401 invalid_publish_code` — the code is unknown, expired or already used. Start over from a new challenge.
 - `403 owner_mismatch` — `blob.login` isn't the verified gist owner's login (compared case-insensitively): `gh` is logged in as another account, or the blob is stale (e.g. from before a GitHub rename). Regenerate the blob with the `github` skill (choose refresh).
-- `422 invalid_schema` — the blob isn't a valid wr4pped data blob (v1 or v2), or its `kind` isn't `github`. Regenerate it with the `github` skill (choose refresh).
+- `422 invalid_schema` — the blob (or the `blob` field) is missing, isn't a valid wr4pped data blob, or its `kind` isn't `github`. Regenerate it with the `github` skill (choose refresh).
+- `413 payload_too_large` — the request body is over the 1 MB limit.
 - `409 conflict` — a concurrent publish for the same account and year; retry (the skill retries once with the same code).
 - `429 rate_limited`, `500 internal_error`.
 

@@ -26,8 +26,10 @@ command -v curl >/dev/null && command -v jq >/dev/null && echo ok
 Check the two names separately like this (`command -v curl jq` succeeds when only one of them exists). Step 5's script calls `wr4pped.dev` with `curl` and reads and builds JSON with `jq`. If either is missing, tell the user to install it and stop.
 
 ```
-gh auth status -h github.com
+gh auth status -h github.com --active
 ```
+
+`--active` limits the output to the account `gh` actually uses, so an inactive second account (with other scopes or an expired token) can't trip the checks below. If `gh` rejects the flag (`unknown flag: --active`, an older `gh`), run it again without `--active`.
 
 - If `gh` is missing or this fails, tell the user to install the [GitHub CLI](https://cli.github.com/) and run `gh auth login`, and stop.
 - The skill creates (and deletes) a gist, which needs the `gist` scope. If the output has a `Token scopes:` line and `gist` isn't in it, tell the user to run `gh auth refresh -h github.com -s gist` and stop. If there's no `Token scopes:` line (e.g. a token from `GH_TOKEN`), carry on; a missing permission then shows up as `gist_create_failed` in Step 5.
@@ -245,7 +247,8 @@ Errors from `wr4pped.dev` are `{"error": {"code", "message"}}`; report the `mess
 - **`502 github_unavailable`** (verify) → `wr4pped.dev` couldn't reach GitHub, or GitHub refused its request (rate limit, outage). Nothing is wrong locally; suggest retrying later and stop.
 - **`401 invalid_publish_code`** (publish) → the code expired (5 minutes) or was already used. Re-run Step 5 once, which starts over from a fresh challenge; if it happens again, report it and stop.
 - **`403 owner_mismatch`** (publish) → the blob's `login` isn't the GitHub account that `gh` proved: either `gh` is logged in as a different account than the one the blob was generated for, or the cached blob is stale (e.g. generated before a GitHub rename). Tell the user to check `gh auth status`, then re-run `/wr4pped:github <year>` choosing **refresh** when it offers the cached file, then re-run this skill. Don't retry as-is.
-- **`422 invalid_schema`** (publish) → the blob isn't a valid wr4pped `github` blob, typically stale local JSON from before a schema change. Tell the user to re-run `/wr4pped:github <year>` and choose **refresh** when it offers the cached file (choosing reuse keeps the same blob, and the server rejects it again), then re-run this skill.
+- **`422 invalid_schema`** (publish) → the blob isn't a valid wr4pped `github` blob (for example a stale or hand-edited cached file). Tell the user to re-run `/wr4pped:github <year>` and choose **refresh** when it offers the cached file (choosing reuse keeps the same blob, and the server rejects it again), then re-run this skill.
+- **`413 payload_too_large`** (publish) → the request body is over `wr4pped.dev`'s 1 MB limit. Report the size limit and the blob's size (`wc -c` on the JSON file); don't retry.
 - **`409 conflict`** (publish) → two publishes for the same account and year raced; the script already retried once. Re-run Step 5 once more; if it persists, suggest retrying later.
 - **`429 rate_limited`** (any step) → the script waits out a `Retry-After` of up to 120 seconds and retries once; if it still fails, or the wait is longer (a `retry-after:` line is printed), tell the user how long to wait and stop. Don't spin-retry.
 - **`500 internal_error`, other 5xx, or a `curl` timeout** → `wr4pped.dev` itself is having trouble (distinct from "no internet": `gh` works). Suggest retrying later — re-running is safe: Step 4 only skips content that already reached `wr4pped.dev`, and a publish replaces the same `/<login>/gh/<year>` page.
