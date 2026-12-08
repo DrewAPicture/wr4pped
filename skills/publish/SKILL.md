@@ -124,7 +124,7 @@ errcode() { printf '%s' "$body" | jq -r '.error.code? // empty' 2>/dev/null; }
 # Wait out a 429 once if Retry-After is a short whole number of seconds; returns 1 otherwise.
 wait_retry_after() {
   case "$retry_after" in ''|*[!0-9]*) return 1 ;; esac
-  if [ "$retry_after" -gt 120 ]; then return 1; fi
+  if [ "$retry_after" -gt 60 ]; then return 1; fi
   echo "$1: rate limited, waiting ${retry_after}s (Retry-After)"
   sleep "$retry_after"
 }
@@ -220,7 +220,7 @@ What it does, in order:
 4. **Publish.** `POST /api/wraps` with `{publishCode, blob}`, the blob being the JSON file's content. `jq --slurpfile` builds the body and `curl --data-binary @-` reads it from stdin, so a large blob never goes on a command line. A `409 conflict` (two publishes racing) is retried once with the same code.
 5. **Cleanup.** On every exit once the gist's id is known (success, any failure, or a Ctrl-C/`TERM`; nothing can run after a `kill -9`) it deletes the gist with `gh api -X DELETE gists/<id>` (which, unlike `gh gist delete --yes`, works on every `gh` version) and prints a `cleanup:` line.
 
-Every `curl` call has `--max-time 30`. A `429 rate_limited` with a `Retry-After` of up to 120 seconds is waited out and retried once, at any step (also when it answers the verify retry after `gist_not_found` or the publish retry after `409`). The script prints one line per step (with the server's error `code` and `message` on a failure), then `url`, `importedAt` and `updated` on success, a `cleanup:` line if a gist was created, and as its last line `result: <outcome>`. The challenge `secret` and the `publishCode` are short-lived and single use; the script keeps them in shell variables, never writes them to a file, and never puts them on a command line (they reach `jq` through its environment and `curl` on stdin), so other local users can't read them from the process list. (It never names a variable `status` or `path`, which zsh reserves.)
+Every `curl` call has `--max-time 30`. A `429 rate_limited` with a `Retry-After` of up to 60 seconds is waited out and retried once, at any step (also when it answers the verify retry after `gist_not_found` or the publish retry after `409`). Those limits keep a worst-case run (every request near its 30-second limit, every step waiting out a 60-second `Retry-After`) well inside the 10-minute Bash timeout. The script prints one line per step (with the server's error `code` and `message` on a failure), then `url`, `importedAt` and `updated` on success, a `cleanup:` line if a gist was created, and as its last line `result: <outcome>`. The challenge `secret` and the `publishCode` are short-lived and single use; the script keeps them in shell variables, never writes them to a file, and never puts them on a command line (they reach `jq` through its environment and `curl` on stdin), so other local users can't read them from the process list. (It never names a variable `status` or `path`, which zsh reserves.)
 
 Before acting on the result, read the `cleanup:` line. If it says `FAILED`, tell the user the temporary verification gist is still in their account and give them the `gh api -X DELETE gists/<id>` command it printed (it's secret and only holds the challenge text, so it's harmless, just clutter). If the output shows `gist: created …` but no `cleanup:` line (the command was killed outright), run `gh api -X DELETE gists/<id>` yourself.
 
@@ -278,7 +278,7 @@ Errors from `wr4pped.dev` are `{"error": {"code", "message"}}`; report the `mess
 - **`curl` or `jq` missing** → tell the user to install it, stop (Step 2).
 - **No internet / `gh` network failure** → surface the underlying error, suggest checking connectivity, stop. Don't retry in a tight loop.
 - **`404` with a non-JSON body ("Cannot POST")** → `result: not_deployed`: publishing isn't live on `wr4pped.dev` yet; stop.
-- **`400 invalid_challenge`** (verify) → the challenge is unknown, expired (10 minutes), already used, or the secret didn't match. Re-run Step 5 once, which starts over with a fresh challenge; if it happens again, report it and stop.
+- **`400 invalid_challenge`** (verify) → the challenge is unknown, expired (10 minutes), already used, out of verify attempts (the server allows 5 per challenge; one script run uses at most 2), or the secret didn't match. Re-run Step 5 once, which starts over with a fresh challenge; if it happens again, report it and stop.
 - **`404 gist_not_found`** (verify) → the server still couldn't read the gist after the script's one retry; a new gist can take a few seconds to show up on GitHub's API. Re-run Step 5 once (fresh challenge, fresh gist); if it happens again, report it and stop.
 - **`422 verification_failed`** (verify) → the gist didn't hold `wr4pped-verify.txt` with the expected content. The script creates it exactly as asked, so this points to a server or `gh` problem: report the message and stop; don't loop.
 - **`502 github_unavailable`** (verify) → `wr4pped.dev` couldn't reach GitHub, or GitHub refused its request (rate limit, outage). Nothing is wrong locally; suggest retrying later and stop.
@@ -287,6 +287,6 @@ Errors from `wr4pped.dev` are `{"error": {"code", "message"}}`; report the `mess
 - **`422 invalid_schema`** (publish) → the blob isn't a valid wr4pped `github` blob (for example a stale or hand-edited cached file). Tell the user to re-run `/wr4pped:github <year>` and choose **refresh** when it offers the cached file (choosing reuse keeps the same blob, and the server rejects it again), then re-run this skill.
 - **`413 payload_too_large`** (publish) → the request body is over `wr4pped.dev`'s 1 MB limit. Report the size limit and the blob's size (`wc -c` on the JSON file); don't retry.
 - **`409 conflict`** (publish) → two publishes for the same account and year raced; the script already retried once. Re-run Step 5 once more; if it persists, suggest retrying later.
-- **`429 rate_limited`** (any step) → the script waits out a `Retry-After` of up to 120 seconds and retries once; if it still fails, or the wait is longer (a `retry-after:` line is printed), tell the user how long to wait and stop. Don't spin-retry.
+- **`429 rate_limited`** (any step) → the script waits out a `Retry-After` of up to 60 seconds and retries once; if it still fails, or the wait is longer (a `retry-after:` line is printed), tell the user how long to wait and stop. Don't spin-retry.
 - **`500 internal_error`, other 5xx, or a `curl` timeout** → `wr4pped.dev` itself is having trouble (distinct from "no internet": `gh` works). Suggest retrying later — re-running is safe: Step 4 only skips content that already reached `wr4pped.dev`, and a publish replaces the same `/<login>/gh/<year>` page.
 - **`400 invalid_request`** (any endpoint) → a field was missing or malformed; report the server's `message` rather than a generic failure.
