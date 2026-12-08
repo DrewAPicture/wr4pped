@@ -159,11 +159,11 @@ query($id: ID!) {
 
 **Error handling:**
 - `gh api graphql -f query='query { viewer { login } }'` failing → auth problem, handled in Step 2.
-- Zero `totalContributions` in 3a and zero `total_count` across all 3b searches → don't error. Proceed to Step 4/5 and render a themed empty state (see Step 6).
+- Zero `totalContributions` (after Step 4 drops neighbouring-year days) and zero `total_count` across all 3b searches → don't error. Proceed to Step 4/5 and render a themed empty state (see Step 6).
 
 ## Step 4: Compute derived stats
 
-From 3a's `contributionCalendar.weeks[].contributionDays[]` array (flatten to one ordered list of `{date, contributionCount, weekday}`, then drop every entry whose `date` falls outside `<YEAR>-01-01`..`<YEAR>-12-31`: 3a's UTC `from`/`to` can pull in a day from the neighbouring year, and every stat below covers the target year only, so a streak can't start before January 1 and a neighbouring day can't count toward weekdays, months or the weekend ratio):
+From 3a's `contributionCalendar.weeks[].contributionDays[]` array (flatten to one ordered list of `{date, contributionCount, weekday}`, then drop every entry whose `date` falls outside `<YEAR>-01-01`..`<YEAR>-12-31`: 3a's UTC `from`/`to` can pull in a day from the neighbouring year, and every stat below covers the target year only, so a streak can't start before January 1 and a neighbouring day can't count toward weekdays, months or the weekend ratio). Then recompute `totalContributions` as the sum of `contributionCount` over this filtered list, and use that sum (not 3a's `contributionCalendar.totalContributions`, which can include the dropped day) everywhere below and as `totals.contributions` in Step 5, so the hero total, weekend ratio and weekly averages match the heatmap:
 
 - **Longest streak** and **current streak** (as of the last day in range): longest/most-recent run of consecutive days with `contributionCount > 0`.
 - **Longest gap**: longest run of *consecutive zero-contribution days* — the inverse of longest streak, with its start/end date.
