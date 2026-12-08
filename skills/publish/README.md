@@ -2,7 +2,7 @@
 
 Publish your GitHub Wrapped dashboard to wr4pped.dev as a shareable link — without leaving Claude Code.
 
-Creates/updates a public gist with the `github` skill's data blob, authenticates to wr4pped.dev via GitHub's OAuth device flow (the same UX as `gh auth login` — a short code, a URL to open, then it polls until approved), and links the gist to your wr4pped.dev account.
+It proves to wr4pped.dev that you own your GitHub login using the `gh` CLI you're already logged in with: wr4pped.dev hands out a one-time challenge, the skill puts it in a temporary **secret** gist in your account, wr4pped.dev checks who owns that gist, and the skill deletes the gist again. Your `github` skill data blob is then uploaded straight to wr4pped.dev — it's never put in a gist. No browser, no wr4pped.dev login, no tokens kept.
 
 ## Usage
 
@@ -20,8 +20,9 @@ This skill depends on `skills/github`'s output for the requested year. If you ha
 
 ## What you get
 
-- **One command, no browser copy-paste.** No need to manually paste a gist URL into the wr4pped.dev dashboard — this skill drives the whole flow.
-- **A stable link per year.** Re-running this skill for the same year updates the same gist and the same wr4pped.dev page (`/<login>/gh/<year>`) rather than creating duplicates.
+- **One command, no browser.** No gist URL to paste and no code to type in — this skill drives the whole flow.
+- **A stable link per year.** Re-running this skill for the same year replaces the same wr4pped.dev page (`/<login>/gh/<year>`) rather than creating duplicates.
+- **Nothing left behind.** The verification gist is secret, holds only the challenge text, and is deleted at the end of every run, whether the publish worked or not.
 - **Skips redundant publishes.** If nothing's changed since your last successful publish, the skill tells you and skips the network round-trip instead of re-publishing a no-op.
 
 ## Layout
@@ -31,14 +32,14 @@ skills/publish/
 ├── SKILL.md                      the skill definition Claude Code reads
 ├── references/
 │   └── api.md                    the wr4pped.dev REST contract this skill calls
-└── output/                       runtime state cache (gitignored, not committed)
+└── output/                       local record of the last publish per year (gitignored)
 ```
 
-See `SKILL.md` for the full specification of the gist and device-flow steps.
+See `SKILL.md` for the full specification of the challenge, verification and publish steps.
 
 ## Requirements
 
 - [Claude Code](https://claude.com/claude-code)
 - [GitHub CLI](https://cli.github.com/) (`gh`), authenticated with the `gist` scope (`gh auth login`, or `gh auth refresh -h github.com -s gist` if already logged in without it)
-- `curl` and [`jq`](https://jqlang.org/), used to call wr4pped.dev without printing the access token
+- `curl` and [`jq`](https://jqlang.org/), used to call wr4pped.dev
 - The `github` skill installed alongside this one, and its output for the year you're publishing (generated automatically if missing)

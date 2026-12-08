@@ -1,2 +1,3 @@
 skills/github/output/*.json
 skills/publish/output/*.json
+skills/publish/output/*.json.tmp

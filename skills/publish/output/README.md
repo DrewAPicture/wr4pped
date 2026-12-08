@@ -1,8 +1,14 @@
 # output/
 
-This directory holds `gists.json`, a small local cache mapping `<login>-<year>` to the gist this skill created/updated for it (`gistId`, `gistUrl`, `description`, `contentHash`, `lastPublishedAt`, `wr4ppedUrl`). `contentHash`, `lastPublishedAt` and `wr4ppedUrl` are only written after wr4pped.dev accepts a publish, so they describe what's live there. It never holds the wr4pped.dev access token.
+This directory holds `published.json`, a small local record of this skill's successful publishes, keyed `<login>-<year>`. Each entry has only:
+
+- `wr4ppedUrl` — the shareable wr4pped.dev link,
+- `lastPublishedAt` — when wr4pped.dev accepted the publish (its `importedAt`),
+- `contentHash` — the SHA-256 of the JSON file that was published.
+
+An entry is written only after wr4pped.dev accepts a publish, so it describes what's live there. The skill uses it to skip re-publishing data that hasn't changed. It never holds the challenge secret, the publish code, or any gist id (the verification gist is deleted at the end of each run).
 
 This file is:
 - **Not checked in.** Generated locally per run. See `.gitignore`.
-- **Just a cache, not the source of truth.** GitHub's own gist list is authoritative — if this file is missing or stale, the skill falls back to scanning `gh api gists` for a public gist with the matching description and the right file (`<login>-<year>.json` and no other `.json` file), then backfills this file.
-- **Safe to delete.** Deleting it costs one extra `gh` list call on the next run, and that run publishes to wr4pped.dev again even if the data hasn't changed (the record of the last publish is gone); the gist and the wr4pped.dev page are untouched.
+- **Just a cache, not the source of truth.** It only knows about publishes from this machine; wr4pped.dev itself is authoritative.
+- **Safe to delete.** The next run then publishes to wr4pped.dev again even if the data hasn't changed, which replaces the same page; nothing else is affected.
