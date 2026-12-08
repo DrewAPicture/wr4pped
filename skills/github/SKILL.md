@@ -35,7 +35,7 @@ Record `login` and `id` (the GraphQL node ID) — both are needed in Step 3.
 
 Before asking the work-profile question or fetching anything, check whether `<this skill's base directory>/output/<login>-<year>.json` already exists (this is the same file Step 5 writes). This check is nearly free (one local file read) and can save every call in Step 3.
 
-- **If a cached file exists**: read it and tell the user cached data for `<login>-<year>` was found, including its `generatedAt` timestamp so they know how stale it is. Then ask (via `AskUserQuestion`) whether to **reuse it** (skip straight to Step 5a using this file — no GitHub API calls at all) or **refresh it** (proceed with Step 2b and Steps 3-5 as normal, overwriting the cache per Step 5).
+- **If a cached file exists**: read it and tell the user cached data for `<login>-<year>` was found, including when it was generated so they know how stale it is (`generatedAt` is Unix seconds in v2 files, or an ISO string in older v1 files; show it as a date either way). Then ask (via `AskUserQuestion`) whether to **reuse it** (skip straight to Step 5a using this file — no GitHub API calls at all) or **refresh it** (proceed with Step 2b and Steps 3-5 as normal, overwriting the cache per Step 5).
   - If the user chooses **reuse**: check whether the cached file already has an `isWorkProfile` field.
     - If present, skip Step 2b entirely (reuse the stored value) and jump straight to Step 5a.
     - If missing (an older file from before this field existed), ask Step 2b's question once, write the answer into the existing cached file (patch just that one field, no full refresh), then jump to Step 5a.
@@ -179,6 +179,7 @@ From 3a's `contributionCalendar.weeks[].contributionDays[]` array (flatten to on
     - `5–10%` → `"WEEKEND OPSEC"`
     - `10–20%` → `"SIDE QUEST GRINDER"`
     - `20%+` → `"GLUTTON FOR PUNISHMENT"`
+  - The blob stores the badge as an ID, not its label: `wlb-warrior`, `weekend-opsec`, `side-quest-grinder`, `glutton-for-punishment` (see Step 5).
 
 From 3b's harvested `(date-with-offset, repository.full_name)` commit list (see 3b):
 
@@ -187,6 +188,8 @@ From 3b's harvested `(date-with-offset, repository.full_name)` commit list (see 
   - `NIGHT` → badge `"NIGHT OWL"`
   - `MORNING` → badge `"EARLY BIRD"`
   - `DAY` → badge `"DAY BEE"`
+
+  The blob stores the badge as an ID: `night-owl`, `early-bird` or `day-bee` (see Step 5).
 
   Keep the winning bucket's share (%) alongside the badge for context.
 
@@ -204,21 +207,20 @@ From 3b + 3c:
 - **Languages by lines** (a separate aggregation from the commit-weighted one above): for each repo, also sum that repo's `additions`/`deletions` from 3c and attribute the total to the repo's `primaryLanguage.name`. This gives **lines added**, **lines removed**, and **net lines** per language — a genuinely different cut than the commit-count weighting, since a language can dominate by commit count while barely moving the line count (or vice versa). From this, derive:
   - **Top language by lines**: the language with the highest `linesAdded + linesRemoved`, which may differ from the commit-weighted top language in `languages` — that's expected and part of why both exist.
   - **Net lines per language**: `linesAdded - linesRemoved` per language, so a dashboard can show which languages you grew vs. shrank this year.
-- **Distinct language count** and **polyglot badge**: `length` of the commit-weighted `languages` list. `1` → `"SPECIALIST"`; `2-3` → `"GENERALIST"`; `4+` → `"POLYGLOT"`.
+- **Distinct language count** and **polyglot badge**: `length` of the commit-weighted `languages` list. `1` → `"SPECIALIST"`; `2-3` → `"GENERALIST"`; `4+` → `"POLYGLOT"`. The blob stores the ID: `specialist`, `generalist` or `polyglot`.
 - **Merge vs. direct commits**: from 3c's `parents.totalCount` on every commit node (already fetched once `parents { totalCount }` is added to the 3c query) — a commit with `parents.totalCount > 1` is a merge commit, everything else (0 parents for an initial commit, or 1 for a normal commit) counts as direct. Sum both counts across every repo/page. Gives a `mergeCommits` / `directCommits` split and a merge ratio (`mergeCommits / commits`).
 - **Code velocity**: `(linesAdded + linesRemoved) / activeDays` (from `totals.activeDays`, computed in the calendar section above) — lines of code changed per day actually worked, a more code-shaped pace metric than a repo/account count.
 - **Co-authored commits and co-authors**: for every commit node in 3c, check `messageHeadline` + `messageBody` for one or more `Co-authored-by: Name <email>` trailer lines (standard Git convention — case-sensitive on the `Co-authored-by:` token, one per line, name and email both present). This is plain string/regex parsing on data already fetched for the lines-added/removed stat — no new calls, no need to visit anything per-commit individually.
   - **Co-authored commit count**: number of commits with at least one such trailer.
-  - **Distinct co-authors**: dedupe by email across all matched trailers, keep the associated display name. Expect this list to include bots and tools as well as humans (dependabot, security-autofix bots, AI coding assistants) — don't filter those out or treat them specially; they're real, accurate co-author attributions and are often the most interesting entries.
-  - **Top co-author**: whoever appears across the most commits.
-  - **Methodology caveat**: only commits whose message actually carries a `Co-authored-by:` trailer are counted — many legitimate pairing/co-authorship situations never get this trailer added (it has to be typed or tooling has to insert it), so this undercounts true collaboration rather than overcounting it. Add this as a `methodologyNotes` entry alongside the other known-approximation caveats, the same way the reviews-given approximation is handled.
+  - Co-author names and emails are **not** written to the blob (v2 carries no free text). The per-tool breakdown below is what the dashboard shows.
+  - **Methodology caveat**: only commits whose message actually carries a `Co-authored-by:` trailer are counted — many legitimate pairing/co-authorship situations never get this trailer added (it has to be typed or tooling has to insert it), so this undercounts true collaboration rather than overcounting it. This caveat is one of the fixed methodology notes the templates add (see Step 5), so nothing is written to the blob for it.
 - **AI co-authorship breakdown** (`aiCoAuthorship`): classify every commit into one or more of **Individual**, **Claude**, **Cursor**, **Codex**, using the same parsed co-author trailers from above, by matching each trailer's name + email (case-insensitively) against:
   - **Claude**: name or email contains `claude`, or email domain is `anthropic.com`.
   - **Cursor**: name or email contains `cursor`.
   - **Codex**: name or email contains `codex`, or email domain is `openai.com`.
   - A commit with **no AI-tool trailer match at all** (regardless of whether it has a non-AI human co-author, like a pairing partner) counts toward **Individual**.
   - A commit **can** count toward more than one AI bucket if it has co-authors from multiple tools (e.g. Claude *and* Cursor both listed) — don't force a single bucket per commit; each bucket's count answers "did this tool touch this commit," so the four counts can overlap and won't necessarily sum to `totals.commits`.
-  - These patterns are a best-effort match on the commit-trailer conventions these tools are known to use today, not a guaranteed-exhaustive list — if a tool changes its trailer format, this stat silently undercounts that tool rather than erroring. Note this alongside the co-authored-commits caveat in `methodologyNotes` rather than presenting the breakdown as definitive.
+  - These patterns are a best-effort match on the commit-trailer conventions these tools are known to use today, not a guaranteed-exhaustive list — if a tool changes its trailer format, this stat silently undercounts that tool rather than erroring. This is also one of the fixed methodology notes the templates add, so the breakdown is never presented as definitive.
 
 From 3d:
 
@@ -235,13 +237,29 @@ Write every computed stat to a single JSON file **before** touching any HTML. St
 
 This step is only reached via the refresh path (Step 2a found no cache, or the user explicitly chose to refresh an existing one) — a reuse choice in Step 2a skips Steps 3-5 entirely and jumps to Step 5a. So by the time Step 5 runs, overwriting is always the right move: if a file for this `<login>-<year>` already exists, overwrite it with the freshly-pulled data, and mention to the user that the prior cached pull for this year is being refreshed.
 
-This skill ships a committed template at `references/example.json`, with the full schema and realistic placeholder values, plus a `_comment` field explaining it's a template. **Read that file first** to see the exact shape (field names, nesting, types) before writing this run's output — then write a new file at `output/<login>-<year>.json` with real values in that same shape, and drop the `_comment` field (it's documentation for humans/Claude reading the skill folder, not part of a real output). Never overwrite `references/example.json` itself; it's checked in with the skill and stays as the reference template across every run.
+This skill ships a committed template at `references/example.json` with the full schema and realistic placeholder values. **Read that file first** to see the exact shape (field names, nesting, types) before writing this run's output — then write a new file at `output/<login>-<year>.json` with real values in that same shape. Never overwrite `references/example.json` itself; it's checked in with the skill and stays as the reference template across every run.
 
-Treat the schema as living, not locked: add fields as new stats come up, but once a field name ships, update `references/example.json` to match and keep every subsequent real run consistent with it, so later theme work can rely on stable field names. Any caveat from Step 3/4 (the reviews approximation, the default-branch-only lines count, etc.) belongs in `methodologyNotes` as plain strings — that's the one place approximations get surfaced, instead of scattering disclaimer text through the HTML by hand.
+**The blob is `schemaVersion: 2`, and it carries no free text.** wr4pped.dev renders published blobs into public pages, so every value has to be something it can check: a number, a boolean, a timestamp, an index, or an ID from a fixed list. The templates turn those into labels with a hardcoded map (`wr4ppedNormalize()` at the top of each template), so the skill never writes display text into the blob. The format:
+
+- `schemaVersion`: `2`. `kind`: `"github"`. `login`, `year`, `isWorkProfile` as before.
+- **Instants are Unix seconds**: `generatedAt`, `firstCommitAt`, `lastCommitAt` (`null` when there were no commits). `timeZone` is the user's IANA time zone (for example `America/Denver`), which the dashboard uses to show those instants as local time. Get it from the machine: `node -e 'console.log(Intl.DateTimeFormat().resolvedOptions().timeZone)'`, or the zone name in `readlink /etc/localtime` on macOS/Linux. Don't send a fixed GMT offset: one offset is wrong for half the year wherever DST applies.
+- **Calendar days are indexes into the year**, 0 = January 1 (no time zone involved): `streaks.longest` / `streaks.longestGap` are `{days, start}`, `busiest.day` is `{day, count}`, `busiest.week` is `{start, count}`, and `busiest.month` is `{month, count}` with `month` 1–12.
+- `calendar` is a plain array of daily contribution counts, one per day of the year in order (365 or 366 entries). `weekdayCounts` is 7 counts, index 0 = Sunday.
+- `totals`, `averages`, `aiCoAuthorship` and `biggestCommit` are objects of numbers, as computed in Step 4.
+- **Badges are enum IDs**, with the labels living in the templates:
+  - `badges.workLifeBalance`: `{id, weekendRatio}`, `id` one of `wlb-warrior`, `weekend-opsec`, `side-quest-grinder`, `glutton-for-punishment`.
+  - `badges.schedule`: `{id, share}`, `id` one of `night-owl`, `early-bird`, `day-bee` (the bucket is implied by the ID).
+  - `badges.polyglot`: `{id, languageCount}`, `id` one of `specialist`, `generalist`, `polyglot`.
+- `languages` (`{name, weight}`) and `languagesByLines` (`{name, linesAdded, linesRemoved, netLines}`) use GitHub's own language names (`primaryLanguage.name`). The top language by lines is derived by the template, so it isn't written.
+- **No `methodologyNotes`.** The caveats from Steps 3–4 are fixed text that the templates add themselves, plus a "year still in progress" note when `generatedAt` falls before December 31. If a new stat needs a new caveat, add it to `wr4ppedNormalize()` (canonical copy: wr4pped-web `scripts/wr4pped-normalize.js`) and sync the templates in both repos, rather than writing text into the blob.
+
+Treat the schema as living, not locked: add stats as they come up, as numbers (wr4pped.dev rejects any field it doesn't know that holds text), and once a field ships, update `references/example.json` to match and keep every later run consistent with it. A new field the dashboard should show also needs a template change in both this repo and wr4pped-web.
+
+Older cached files in `output/` may be v1 (no `schemaVersion`, dates and labels as strings). The templates still render them unchanged, so a reuse in Step 2a works either way; a refresh rewrites the file as v2.
 
 Include the Step 2b answer as a top-level `isWorkProfile` boolean, alongside `login`/`year`. All the streak and weekend-ratio fields (`streaks.*`, `badges.workLifeBalance`) still get computed and written either way — `isWorkProfile` only tells the renderer in Step 7 what to do with them, it doesn't change what Step 3/4 collect.
 
-**No repo or org names appear anywhere in this blob, by design** — `firstCommit`/`lastCommit` carry only a `date` field (no `.repo`), `biggestCommit` carries only `additions`/`deletions`/`total` (no `.repo`), and there is no `topRepos` field at all. Repo/org identity is used internally (Steps 3-4) to group commits and weight languages, but once that grouping work is done, the repo-name string itself is discarded rather than carried into the JSON — only the aggregated numbers (counts, lines, dates, language weights) get written. This means the blob is safe to share without any name-redaction step: there's nothing identifying left to redact. If a future stat seems to need a repo name for context, default to omitting it rather than adding one back — this was a deliberate simplification, not an oversight.
+**No repo or org names appear anywhere in this blob, by design** — `firstCommitAt`/`lastCommitAt` are bare timestamps (no repo), `biggestCommit` carries only `additions`/`deletions`/`total` (no `.repo`), and there is no `topRepos` field at all. Repo/org identity is used internally (Steps 3-4) to group commits and weight languages, but once that grouping work is done, the repo-name string itself is discarded rather than carried into the JSON — only the aggregated numbers (counts, lines, dates, language weights) get written. This means the blob is safe to share without any name-redaction step: there's nothing identifying left to redact. If a future stat seems to need a repo name for context, default to omitting it rather than adding one back — this was a deliberate simplification, not an oversight.
 
 ### 5a. Randomly pick a theme
 
@@ -267,6 +285,8 @@ Before touching the template file in Step 7:
 ## Step 7: Fill the chosen template with the data blob
 
 This step is **file substitution, not generation**: take the template file for the theme chosen in Step 5a (one of `references/templates/*.html`), read it, and replace its `__DATA__` placeholder (inside the `<script type="application/json" id="wrapped-data">` tag) with the full JSON content of Step 5's `output/<login>-<year>.json` file — minified or not, doesn't matter, just valid JSON. Nothing else in the template changes. Write the result to a working file and hand it to Step 8.
+
+The template's own script calls `wr4ppedNormalize()` on the data first, which expands a v2 blob into the field names the prose below uses (`firstCommit.date`, `streaks.longest.startDate`, `weekdayDistribution`, `methodologyNotes`, badge labels like `"NIGHT OWL"` and so on). So the descriptions below refer to that expanded shape, not to the blob as written in Step 5.
 
 Do **not** regenerate the HTML/CSS/JS from the prose description below on every run — that description exists to document what's already built into the template files (so a human or a future Claude session editing a template knows what it's supposed to do), not as instructions to re-derive the page from scratch each time. Only fall back to writing a template from this description if a template file is genuinely missing or corrupted; if that happens, save the regenerated result back to the appropriate `references/templates/*.html` path so future runs go back to simple substitution.
 
