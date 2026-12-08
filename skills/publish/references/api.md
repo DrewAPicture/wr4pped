@@ -30,7 +30,7 @@ Response `200`:
 - `expires_in` — seconds until this device code is no longer valid.
 - `interval` — minimum seconds between polls.
 
-Errors: `500` on server error minting a code.
+Errors: `500` on server error minting a code (the body may not be JSON).
 
 ## `POST /api/auth/device/poll`
 
@@ -41,13 +41,14 @@ Request body:
 
 Response `200` (always, for the normal states — switch on `status`):
 - `{"status": "pending"}`
-- `{"status": "approved", "access_token": "opaque-session-token", "token_type": "bearer", "login": "octocat"}` — cross-check `login` against the local `gh` identity before proceeding.
+- `{"status": "approved", "access_token": "opaque-session-token", "token_type": "bearer", "login": "octocat"}` — cross-check `login` against the local `gh` identity before proceeding. Returned once: the server deletes the device code after this response, so a later poll with the same code gets `404 invalid_device_code`. The token is valid for 30 days; the skill keeps it in memory for the current run only and never writes it to disk.
 - `{"status": "denied"}`
 - `{"status": "expired"}`
 
 Non-2xx only for real failures:
-- `429` — `{"error": {"code": "slow_down", "message": "Polling too frequently; increase your interval."}}`
+- `400` — `{"error": {"code": "invalid_request", "message": "Missing \"device_code\""}}`
 - `404` — `{"error": {"code": "invalid_device_code", "message": "Device code not recognized."}}`
+- `429` — `{"error": {"code": "slow_down", ...}}` — reserved for RFC 8628 polling back-off; the current server doesn't send it. If it appears, add 5 seconds to the interval.
 
 ## `POST /api/wraps`
 
@@ -70,13 +71,15 @@ Response `200`:
   "updated": false
 }
 ```
-`updated: true` means this import overwrote a prior publish for the same `login`+`year`; `false` means it's the first.
+`updated: true` means this import overwrote a prior publish for the same `login`+`year`; `false` means it's the first. `url` is absolute when the server has its public base URL configured; otherwise it's a bare path (`/octocat/gh/2026`), which the skill prefixes with `https://wr4pped.dev`.
 
 Errors:
-- `401` — `{"error": {"code": "unauthorized", "message": "Access token invalid or expired."}}`
-- `404` — `{"error": {"code": "gist_not_found", "message": "Could not fetch the specified gist. It may be private or deleted."}}`
-- `422` — `{"error": {"code": "invalid_schema", "message": "Gist content does not match the expected wr4pped data schema."}}`
-- `429` — `{"error": {"code": "rate_limited", "message": "Too many import requests; try again later."}}`
+- `400` — `{"error": {"code": "invalid_request", "message": "Missing \"gistId\", \"login\", or \"year\""}}`
+- `401` — `{"error": {"code": "unauthorized", "message": "Access token invalid or expired"}}` (also for a missing or malformed `Authorization` header)
+- `404` — `{"error": {"code": "gist_not_found", "message": "..."}}` — returned for any failure fetching the gist from GitHub: deleted, secret, or GitHub rate-limiting the server's unauthenticated requests.
+- `422` — `{"error": {"code": "invalid_schema", "message": "..."}}` — the gist's JSON isn't a wr4pped data blob, or its `login`/`year` don't match the request's.
+- `500` — `{"error": {"code": "internal_error", "message": "Failed to publish wrap"}}`
+- `429` — `{"error": {"code": "rate_limited", ...}}` — reserved; the current server doesn't send it.
 
 ## `GET /api/wraps/recent`
 

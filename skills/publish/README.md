@@ -22,7 +22,7 @@ This skill depends on `skills/github`'s output for the requested year. If you ha
 
 - **One command, no browser copy-paste.** No need to manually paste a gist URL into the wr4pped.dev dashboard — this skill drives the whole flow.
 - **A stable link per year.** Re-running this skill for the same year updates the same gist and the same wr4pped.dev page (`/<login>/gh/<year>`) rather than creating duplicates.
-- **Skips redundant publishes.** If nothing's changed since your last publish, the skill tells you and skips the network round-trip instead of re-publishing a no-op.
+- **Skips redundant publishes.** If nothing's changed since your last successful publish, the skill tells you and skips the network round-trip instead of re-publishing a no-op.
 
 ## Layout
 
@@ -40,4 +40,4 @@ See `SKILL.md` for the full specification of the gist and device-flow steps.
 
 - [Claude Code](https://claude.com/claude-code)
 - [GitHub CLI](https://cli.github.com/) (`gh`), authenticated with the `gist` scope (`gh auth login`, or `gh auth refresh -h github.com -s gist` if already logged in without it)
-- `skills/github`'s output for the year you're publishing (generated automatically if missing)
+- The `github` skill installed alongside this one, and its output for the year you're publishing (generated automatically if missing)
