@@ -16,10 +16,12 @@ Extract optional `[year]` from the arguments. If omitted, default to the **most 
 ## Step 2: Verify `gh` auth and resolve identity
 
 ```
-gh auth status
+gh auth status -h github.com
 ```
 
 If this fails, tell the user to run `gh auth login` and stop — this skill needs `gh` for gist operations, not just identity.
+
+Also check `command -v curl jq`: Steps 5 and 6 call `wr4pped.dev` with `curl` and use `jq` to keep the access token out of tool output. If either is missing, tell the user to install it and stop.
 
 ```
 gh api graphql -f query='query { viewer { login } }'
@@ -57,11 +59,11 @@ Do this first, before any network call. Compute the JSON file's SHA-256 and look
 If the state entry has a `gistId` from a prior run, verify it still resolves, is public, and has the right files:
 
 ```
-gh api gists/<gistId> --jq '{id, public, files: (.files | keys)}'
+gh api gists/<gistId> --jq '{id, public, owner: .owner.login, files: (.files | keys)}'
 ```
 
-- Resolves with `public: true`, and `files` includes `<login>-<year>.json` with no other `.json` file → this is an **update** (Step 4d).
-- 404s (deleted, or a stale/corrupted id), resolves with `public: false`, or fails the file check → fall through to the scan in 4c before giving up; don't jump straight to "create."
+- Resolves with `public: true`, `owner` equal to Step 2's `login` (compared case-insensitively), and `files` includes `<login>-<year>.json` with no other `.json` file → this is an **update** (Step 4d).
+- 404s (deleted, or a stale/corrupted id), resolves with `public: false`, belongs to another account, or fails the file check → fall through to the scan in 4c before giving up; don't jump straight to "create."
 
 ### 4c. Fall back to scanning your gists when the cache is missing or stale
 
@@ -98,23 +100,62 @@ After either path, write/refresh the state file entry's `gistId`, `gistUrl` and 
 
 This is a **separate auth step from `gh`** — `gh auth status` only proves local GitHub identity; `wr4pped.dev` is a different backend that needs its own proof before it will associate a gist with an account.
 
-1. `POST https://wr4pped.dev/api/auth/device/start` with body `{}`. Response: `{device_code, user_code, verification_uri, expires_in, interval}` (see `references/api.md`).
-2. If `verification_uri` comes back as a bare path starting with `/` (the server returns one when its public base URL isn't configured), prefix `https://wr4pped.dev`. Show the user the `user_code` and `verification_uri` plainly and pause — this is a blocking, explained step, not silent background polling:
+**Keep the secrets out of tool output and command lines.** The poll returns an `access_token`: a 30-day bearer token for the user's `wr4pped.dev` account. It must never appear in a command's output, in a command line (argv), in the chat, in `output/gists.json` or in any file other than the private work directory below. The `device_code` gets the same treatment (only `user_code` is ever shown to the user). The commands below do this by keeping both in files and having `jq` and `curl` read them from there; don't print those files, and don't substitute either value into a command yourself.
+
+1. Create a private work directory for this run:
+   ```
+   umask 077 && W="$(mktemp -d "${TMPDIR:-/tmp}/wr4pped-publish.XXXXXX")" && chmod 700 "$W" && echo "$W"
+   ```
+   Each Bash call is a fresh shell, so **keep the printed path in your working notes** and use it as `<work-dir>` in every later command (the path isn't secret; the files in it are). From here on, **delete it at the end of the run whatever the outcome** — success, denied, expired, an error, or any other stop: `rm -rf '<work-dir>'`.
+2. Start the flow. The response, `{device_code, user_code, verification_uri, expires_in, interval}` (see `references/api.md`), is saved to a file and only the non-secret fields are printed:
+   ```
+   W='<work-dir>'; umask 077
+   curl -sS --max-time 30 -X POST https://wr4pped.dev/api/auth/device/start -H 'Content-Type: application/json' -d '{}' -o "$W/start.json" -w 'HTTP %{http_code}\n'
+   jq '{user_code, verification_uri, expires_in, interval}' "$W/start.json" 2>/dev/null || head -c 500 "$W/start.json"
+   jq -r '.interval // 5' "$W/start.json" > "$W/interval" 2>/dev/null
+   ```
+   Anything but `HTTP 200` with those fields → see Error Handling.
+3. If `verification_uri` comes back as a bare path starting with `/` (the server returns one when its public base URL isn't configured), prefix `https://wr4pped.dev`. Show the user the `user_code` and `verification_uri` plainly and pause — this is a blocking, explained step, not silent background polling:
    ```
    To finish publishing, open https://wr4pped.dev/device and enter code: ABCD-1234
    ```
-3. Poll `POST https://wr4pped.dev/api/auth/device/poll` with `{device_code}` every `interval` seconds, bounded by `expires_in`, until:
-   - `"pending"` → keep polling.
-   - `"approved"` → capture `access_token`. Cross-check the response's `login` against Step 2's local `gh` login; if they differ, warn the user plainly (they may have approved under the wrong browser-logged-in account) and stop rather than proceeding silently. Otherwise continue to Step 6.
-   - `"denied"` → stop. Tell the user plainly that the gist (Step 4) is still published and updated, but the `wr4pped.dev` link was not created — no auto-retry.
-   - `"expired"` → stop. Same "gist is fine, linking isn't" distinction; suggest re-running the command for a fresh code.
-   - A non-2xx response (`429 slow_down`, `404 invalid_device_code`, network error) → see Error Handling.
+4. Poll. This command polls every `interval` seconds for up to about 110 seconds per call, then prints only the HTTP status and the response's `status`, `login` and `error`. On `approved` it writes the token straight into an `Authorization` header file in the work directory, which Step 6's `curl` reads, and the raw response is deleted:
+   ```
+   W='<work-dir>'; umask 077; end=$((SECONDS + 110))
+   while :; do
+     sleep "$(cat "$W/interval")"
+     http=$(jq -c '{device_code}' "$W/start.json" | curl -sS --max-time 30 -X POST https://wr4pped.dev/api/auth/device/poll -H 'Content-Type: application/json' --data-binary @- -o "$W/poll.json" -w '%{http_code}') || { http=network_error; break; }
+     status=$(jq -r '.status // empty' "$W/poll.json" 2>/dev/null)
+     if [ "$http" = 429 ]; then echo $(( $(cat "$W/interval") + 5 )) > "$W/interval"; elif [ "$http" != 200 ] || [ "$status" != pending ]; then break; fi
+     [ "$SECONDS" -lt "$end" ] || break
+   done
+   echo "HTTP $http"
+   jq '{status, login, error}' "$W/poll.json" 2>/dev/null || head -c 500 "$W/poll.json" 2>/dev/null
+   if [ "$http" = 200 ] && [ "$status" = approved ]; then jq -r '"Authorization: Bearer \(.access_token)"' "$W/poll.json" > "$W/auth-header"; fi
+   rm -f "$W/poll.json"
+   ```
+   Then act on the result:
+   - `HTTP 200`, `"pending"` (or `HTTP 429`) → run the same command again. The server answers `"expired"` once the code's `expires_in` has passed, so this always ends.
+   - `"approved"` → the token is now in `<work-dir>/auth-header`. Cross-check the printed `login` against Step 2's local `gh` login, **case-insensitively** (the server compares logins that way). If they differ, warn the user plainly (they may have approved under the wrong browser-logged-in account), delete the work directory and stop rather than proceeding silently. Otherwise continue to Step 6.
+   - `"denied"` → stop. Tell the user plainly that the gist (Step 4) is still published and updated, but the `wr4pped.dev` link was not created — no auto-retry. (The server also answers `denied` if the approving account was deleted before the token was collected.)
+   - `"expired"` → stop. Same "gist is fine, linking isn't" distinction; suggest re-running the command for a fresh code. (An approval that isn't collected before the code expires also comes back `expired`.)
+   - Any other HTTP status or `network_error` → see Error Handling.
 
-**Keep the tokens out of files and out of the chat.** The `access_token` is a 30-day bearer token for the user's `wr4pped.dev` account. Hold it only for the rest of this run: never write it to `output/gists.json` or any other file, never echo it back to the user, and send it nowhere except the `Authorization` header of Step 6's request to `https://wr4pped.dev/api/wraps`. The same goes for `device_code`: it's only for the poll request and is never shown to the user (only `user_code` is). The next run starts a fresh device flow.
+   Run only one poll command at a time: the server hands the token out once, and a second poll after that gets `404 invalid_device_code`. The next run of this skill starts a fresh device flow; the token is never reused.
 
 ## Step 6: Publish via the API
 
-`POST https://wr4pped.dev/api/wraps` with header `Authorization: Bearer <access_token>` and body `{gistId, login, year}`. On success: `{url, importedAt, updated}` — this `url` is the shareable `wr4pped.dev` link (`/<login>/gh/<year>`); if it comes back as a bare path starting with `/`, prefix `https://wr4pped.dev`. Now, and only now, write the state file entry's `wr4ppedUrl`, `lastPublishedAt` (the `importedAt` value) and `contentHash` (the hash computed in Step 4a). Writing `contentHash` only here is what lets Step 4a's skip mean "already live on wr4pped.dev".
+`POST https://wr4pped.dev/api/wraps` with the `Authorization` header from `<work-dir>/auth-header` and body `{gistId, login, year}`, where `login` is the **poll's** `login` (the server checks it against the token's account, case-insensitively) and `year` is a number. The header is read from the file, so the token never appears on the command line; only the server's response is printed (it never contains the token):
+
+```
+W='<work-dir>'
+jq -n --arg gistId '<gistId>' --arg login '<poll login>' --argjson year <year> '{gistId: $gistId, login: $login, year: $year}' | curl -sS --max-time 60 -X POST https://wr4pped.dev/api/wraps -H @"$W/auth-header" -H 'Content-Type: application/json' --data-binary @- -o "$W/publish.json" -w 'HTTP %{http_code}\n'
+jq . "$W/publish.json" 2>/dev/null || head -c 500 "$W/publish.json"
+```
+
+Then delete the work directory (`rm -rf '<work-dir>'`) whether the publish succeeded or failed.
+
+On success (`HTTP 200`): `{url, importedAt, updated}` — this `url` is the shareable `wr4pped.dev` link (`/<login>/gh/<year>`, with GitHub's casing of the login); if it comes back as a bare path starting with `/`, prefix `https://wr4pped.dev`. Now, and only now, write the state file entry's `wr4ppedUrl`, `lastPublishedAt` (the `importedAt` value) and `contentHash` (the hash computed in Step 4a). Writing `contentHash` only here is what lets Step 4a's skip mean "already live on wr4pped.dev". Never write the token to the state file.
 
 Handle errors specifically (see `references/api.md` and Error Handling below) — never report a generic failure.
 
@@ -128,17 +169,22 @@ Tell the user, briefly:
 
 ## Error handling
 
+Whenever the run stops after Step 5 created the work directory, delete it first (`rm -rf '<work-dir>'`).
+
 - **No `gh` auth** → `gh auth login`, stop (Step 2).
+- **`curl` or `jq` missing** → tell the user to install it, stop (Step 2).
 - **No `gist` scope** → `gh auth refresh -h github.com -s gist`, stop, let the user re-run (Step 4).
 - **No internet / `gh` network failure** → surface the underlying error, suggest checking connectivity, stop. Don't retry in a tight loop.
-- **Poll `429 slow_down`** → add 5 seconds to the polling interval and keep polling (RFC 8628). The current server doesn't send it, but handle it if it appears.
-- **Poll `404 invalid_device_code`** → the code is unknown or was already used (the server deletes it after the first `approved` poll). Stop and suggest re-running for a fresh code.
+- **Poll `429 slow_down`** → add 5 seconds to the polling interval and keep polling (RFC 8628); Step 5's poll command does this. The current server doesn't send it, but handle it if it appears.
+- **Poll `404 invalid_device_code`** → the code is unknown or was already used (the server deletes it when it hands out the token, so a second poll after `approved` gets this). Stop and suggest re-running for a fresh code.
 - **Device-flow denied** → gist still published, `wr4pped.dev` link not created; no auto-retry (Step 5).
 - **Device code expired** → same distinction as denied; suggest re-running for a fresh code (Step 5).
+- **`500 internal_error` from any `wr4pped.dev` endpoint** → treat as "`wr4pped.dev` unreachable / 5xx" below.
 - **Gist API rate limit** → report the reset time (`gh api rate_limit --jq .resources.core`), stop; don't spin-retry.
-- **`wr4pped.dev` unreachable / 5xx** → distinct from "no internet": DNS/`gh` auth are fine, but `wr4pped.dev` itself seems down. The gist is still published independently; suggest retrying later — re-running is safe (Step 4a only skips content that already reached `wr4pped.dev`, and the publish call upserts by `login`+`year` either way).
-- **`401 unauthorized` from Step 6** → the token the poll just returned wasn't accepted. Tell the user and suggest re-running for a fresh code; don't loop.
+- **`wr4pped.dev` unreachable / 5xx** (including `curl` timing out) → distinct from "no internet": DNS/`gh` auth are fine, but `wr4pped.dev` itself seems down. The gist is still published independently; suggest retrying later — re-running is safe (Step 4a only skips content that already reached `wr4pped.dev`, and the publish call upserts by `login`+`year` either way).
+- **`401 unauthorized` from Step 6** → the token wasn't accepted, or the `wr4pped.dev` account it belongs to no longer exists. Report the server's `message` and suggest re-running for a fresh code (signing in to `wr4pped.dev` again recreates a deleted account); don't loop.
+- **`403 forbidden` from Step 6** → the `login` sent isn't the token owner's own login. Step 6 sends the poll's `login`, so this means the account changed in between (e.g. a GitHub rename). Report the server's `message` and stop; don't retry with another login.
 - **`404 gist_not_found` from Step 6** → the server couldn't fetch the gist from GitHub. It returns this for any failed fetch, not only a deleted or secret gist: GitHub rate-limiting the server's unauthenticated requests looks the same. If Step 4 just confirmed the gist is public, say it's likely a temporary server-side problem and suggest retrying later; otherwise suggest re-running (Step 4 will find or recreate a public gist).
-- **`429 rate_limited` from Step 6** → report it and stop; suggest retrying later. Not sent by the current server, but handle it if it appears.
-- **`400 invalid_request`** (either endpoint) → a field was missing from the request; report the server's `message` rather than a generic failure.
-- **Schema validation failure at import** (`422 invalid_schema`) — e.g. stale local JSON from before a schema change, or a blob whose `login`/`year` don't match the request (the server checks both) — tell the user to re-run `/wr4pped:github <year>` to regenerate, then re-run this skill.
+- **`429 rate_limited` from Step 6** → report it and stop; suggest retrying later. The current server has no rate limiting and doesn't send it, but handle it if it appears.
+- **`400 invalid_request`** (any endpoint) → a field was missing or malformed (e.g. a `gistId` that doesn't parse, a `year` that isn't four digits); report the server's `message` rather than a generic failure.
+- **Schema validation failure at import** (`422 invalid_schema`) — e.g. stale local JSON from before a schema change, or a blob whose `login`/`year` don't match the request (the server checks both, the login case-insensitively) — tell the user to re-run `/wr4pped:github <year>` to regenerate, then re-run this skill. Report the server's `message` too: the same code covers a blob whose `kind` isn't `github`.
