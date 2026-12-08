@@ -28,7 +28,7 @@ Response `200`:
 ```
 
 - `device_code` — long opaque string, used only by the polling endpoint. Single-use (deleted once a token is issued) and short-lived, so the skill may pass it as a script argument, but only `user_code` is shown to the user.
-- `user_code` — short human-typeable code, shown to the user, entered at `verification_uri`.
+- `user_code` — short human-typeable code, shown to the user, who types it by hand at `verification_uri` (the page takes no `?code=` prefill). Tell the user to type it as shown, dash included.
 - `verification_uri` — absolute when the server has its public base URL configured; otherwise a bare path (`/device`), which the skill prefixes with `https://wr4pped.dev`.
 - `expires_in` — seconds until this device code is no longer valid.
 - `interval` — minimum seconds between polls.
@@ -84,10 +84,11 @@ Response `200`:
 Errors:
 - `400` — `{"error": {"code": "invalid_request", "message": "Missing \"gistId\", \"login\", or \"year\""}}` — also when `gistId` or `login` isn't a string, `gistId` doesn't parse as a gist id or URL or is over 64 characters, or `year` isn't four digits.
 - `401` — `{"error": {"code": "unauthorized", "message": "Access token invalid or expired"}}` — also for a missing or malformed `Authorization` header, and when the token's account no longer exists.
-- `403` — `{"error": {"code": "forbidden", "message": "You can only publish wraps for your own login (...)."}}` — `login` isn't the token owner's login.
-- `404` — `{"error": {"code": "gist_not_found", "message": "..."}}` — returned for any failure fetching the gist from GitHub: deleted, secret, or GitHub rate-limiting the server's unauthenticated requests.
+- `403` — `{"error": {"code": "forbidden", "message": "..."}}` — `login` isn't the token owner's login, or this would replace a wrap for a login GitHub says the publisher no longer holds (e.g. after a GitHub rename). The message then tells the user to log in at wr4pped.dev again and republish.
+- `404` — `{"error": {"code": "gist_not_found", "message": "..."}}` — GitHub returned 404 for the gist: it was deleted or is secret.
 - `422` — `{"error": {"code": "invalid_schema", "message": "..."}}` — the gist's JSON isn't a wr4pped data blob, its `kind` isn't `github` (the only kind this endpoint publishes), or its `login`/`year` don't match the request's (login compared case-insensitively).
 - `500` — `{"error": {"code": "internal_error", "message": "Failed to publish wrap"}}`
+- `502` — `{"error": {"code": "github_unavailable", "message": "..."}}` — the server couldn't reach GitHub, or GitHub refused the request (rate limit, outage, network), either fetching the gist or checking the login's ownership. Nothing about the gist is wrong; retry later.
 - `429` — `{"error": {"code": "rate_limited", ...}}` — reserved; the current server doesn't send it.
 
 ## `GET /api/wraps/recent`
