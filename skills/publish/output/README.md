@@ -4,5 +4,5 @@ This directory holds `gists.json`, a small local cache mapping `<login>-<year>` 
 
 This file is:
 - **Not checked in.** Generated locally per run. See `.gitignore`.
-- **Just a cache, not the source of truth.** GitHub's own gist list is authoritative — if this file is missing or stale, the skill falls back to scanning `gh api gists` for a public gist with the matching description, then backfills this file.
-- **Safe to delete.** Deleting it just costs one extra `gh` list call on the next run; nothing is lost.
+- **Just a cache, not the source of truth.** GitHub's own gist list is authoritative — if this file is missing or stale, the skill falls back to scanning `gh api gists` for a public gist with the matching description and the right file (`<login>-<year>.json` and no other `.json` file), then backfills this file.
+- **Safe to delete.** Deleting it costs one extra `gh` list call on the next run, and that run publishes to wr4pped.dev again even if the data hasn't changed (the record of the last publish is gone); the gist and the wr4pped.dev page are untouched.
