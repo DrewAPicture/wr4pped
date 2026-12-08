@@ -34,37 +34,45 @@ Don't pre-check the `gist` OAuth scope here — it's a separate concern from pla
 The expected file is `<this skill's base directory>/../github/output/<login>-<year>.json` — the sibling `github` skill's output.
 
 - **If it exists**: read it. This is the data to publish. Trust its shape; don't re-validate the schema here — the `wr4pped.dev` import step validates it server-side.
+- **If it does not exist and the `github` skill isn't installed next to this one** (no `<this skill's base directory>/../github/SKILL.md`, e.g. only `publish` was installed with `npx skills add ... --skill publish`): tell the user this skill needs the `github` skill installed alongside it (`npx skills add DrewAPicture/wr4pped --skill github`, or install the whole plugin) and stop.
 - **If it does not exist**: tell the user ("No GitHub Wrapped data found for `<year>` yet — running `/wr4pped:github <year>` first…") and run that skill's full flow before continuing. After it completes, re-resolve the path. If it's still missing (the nested run hit a hard error), stop and report that error — don't proceed to gist/publish steps on missing data.
 
 ## Step 4: Gist create-or-update
 
-Naming convention: gist **description** is `wr4pped-<login>-<year>`; gist **filename** is `<login>-<year>.json`.
+Naming convention: gist **description** is `wr4pped-<login>-<year>`; gist **filename** is `<login>-<year>.json` (the `github` skill's output file already has this name, and `gh gist create` names the gist file after the local file).
 
-**The gist must be public, not secret.** `wr4pped.dev` only ever fetches gists unauthenticated (no scopes, no token) — a secret gist would 404 when the server tries to fetch it.
+**The gist must be public, not secret.** `wr4pped.dev` only ever fetches gists unauthenticated (no scopes, no token) — a secret gist would 404 when the server tries to fetch it. `gh gist edit` can't change a gist's visibility, so never pick a secret gist as the one to update, even if its description matches.
 
-### 4a. Check the local state cache first
+### 4a. Skip if nothing has changed since the last successful publish
 
-Before touching the GitHub API, check `<this skill's base directory>/output/gists.json` for an entry keyed `<login>-<year>`. If present, it has a `gistId` from a prior run — verify it still resolves:
+Do this first, before any network call. Compute the JSON file's SHA-256 and look up the entry keyed `<login>-<year>` in `<this skill's base directory>/output/gists.json`. Its `contentHash` is only ever written by Step 6, after `wr4pped.dev` accepted the publish, so it means "the content that is live on wr4pped.dev".
 
-```
-gh api gists/<gistId> --jq '.id'
-```
+- If the entry has a `contentHash` equal to the current hash **and** a `wr4ppedUrl`, skip Steps 4b–6: tell the user this year's data hasn't changed since the last publish (showing the stored `wr4ppedUrl` and `lastPublishedAt`), and stop here.
+- Otherwise (no entry, no `contentHash`, a different hash, or no `wr4ppedUrl`), continue. This also covers a previous run that updated the gist but failed to link it on `wr4pped.dev` (denied, expired, server error): that run never wrote `contentHash`, so re-running goes through the whole flow again.
 
-- Resolves → this is an **update** (Step 4c).
-- 404s (deleted, or a stale/corrupted id) → fall through to the list-and-match scan below before giving up; don't jump straight to "create."
+### 4b. Check the cached gist id
 
-### 4b. Fall back to list-and-match when the cache is missing or stale
+If the state entry has a `gistId` from a prior run, verify it still resolves and is public:
 
 ```
-gh gist list --limit 100
+gh api gists/<gistId> --jq '{id, public}'
 ```
 
-(For more than 100 gists, use `gh api gists --paginate --jq '.[] | {id, description}'` instead, since `gh gist list` doesn't expose a cursor.) Look for a gist whose description exactly matches `wr4pped-<login>-<year>`.
+- Resolves with `public: true` → this is an **update** (Step 4d).
+- 404s (deleted, or a stale/corrupted id), or resolves with `public: false` → fall through to the scan in 4c before giving up; don't jump straight to "create."
 
-- Found → **update** (Step 4c), and backfill the state file with this gist's id (self-healing the cache).
-- Not found → **create** (Step 4d).
+### 4c. Fall back to scanning your gists when the cache is missing or stale
 
-### 4c. Update
+```
+gh api gists --paginate --jq '.[] | {id, description, public}'
+```
+
+Look for a gist whose description exactly matches `wr4pped-<login>-<year>` **and** whose `public` is `true`.
+
+- Found → **update** (Step 4d), and backfill the state file with this gist's id (self-healing the cache).
+- Not found → **create** (Step 4e). If a *secret* gist with that description exists, leave it alone and tell the user in one line that you're creating a public one because `wr4pped.dev` can't read secret gists.
+
+### 4d. Update
 
 ```
 gh gist edit <gistId> --filename "<login>-<year>.json" <path-to-json-file>
@@ -72,19 +80,17 @@ gh gist edit <gistId> --filename "<login>-<year>.json" <path-to-json-file>
 
 Leave the description untouched — it's already correct and is the lookup key.
 
-### 4d. Create
+### 4e. Create
 
 ```
-gh gist create <path-to-json-file> --desc "wr4pped-<login>-<year>" --filename "<login>-<year>.json" --public
+gh gist create <path-to-json-file> --desc "wr4pped-<login>-<year>" --public
 ```
 
-Capture the gist id/URL from the output (or `gh gist list --limit 1` right after, matching by description).
+`gh` prints the new gist's URL; the gist id is its last path segment.
 
-### 4e. Record state and check for a no-op
+### 4f. Record the gist in the state file
 
-After either path, compute the file's content hash (e.g. SHA-256). Before doing any of the above network calls, actually — **compare the hash to the state file's stored `contentHash` for this `<login>-<year>` first**, and if unchanged, skip Steps 4–6 entirely: tell the user this year's data hasn't changed since the last publish (showing the stored `wr4ppedUrl` and `lastPublishedAt`), and stop here. Only proceed through 4a–4d when the hash differs or there's no prior record.
-
-After a real create/update, write/refresh the state file entry: `gistId`, `gistUrl`, `description`, `contentHash`, `lastPublishedAt` (leave `wr4ppedUrl` from a prior run in place until Step 6 gives a fresh one).
+After either path, write/refresh the state file entry's `gistId`, `gistUrl` and `description`. Don't touch `contentHash`, `lastPublishedAt` or `wr4ppedUrl` here — only Step 6 writes those, once `wr4pped.dev` has accepted the publish.
 
 ## Step 5: Device-flow authentication against wr4pped.dev
 
@@ -102,9 +108,11 @@ This is a **separate auth step from `gh`** — `gh auth status` only proves loca
    - `"expired"` → stop. Same "gist is fine, linking isn't" distinction; suggest re-running the command for a fresh code.
    - A non-2xx response (`429 slow_down`, `404 invalid_device_code`, network error) → see Error Handling.
 
+**Keep the tokens out of files and out of the chat.** The `access_token` is a 30-day bearer token for the user's `wr4pped.dev` account. Hold it only for the rest of this run: never write it to `output/gists.json` or any other file, never echo it back to the user, and send it nowhere except the `Authorization` header of Step 6's request to `https://wr4pped.dev/api/wraps`. The same goes for `device_code`: it's only for the poll request and is never shown to the user (only `user_code` is). The next run starts a fresh device flow.
+
 ## Step 6: Publish via the API
 
-`POST https://wr4pped.dev/api/wraps` with header `Authorization: Bearer <access_token>` and body `{gistId, login, year}`. On success: `{url, importedAt, updated}` — this `url` is the shareable `wr4pped.dev` link (`/<login>/gh/<year>`). Update the state file's `wr4ppedUrl`/`lastPublishedAt` with it.
+`POST https://wr4pped.dev/api/wraps` with header `Authorization: Bearer <access_token>` and body `{gistId, login, year}`. On success: `{url, importedAt, updated}` — this `url` is the shareable `wr4pped.dev` link (`/<login>/gh/<year>`); if it comes back as a bare path starting with `/`, prefix `https://wr4pped.dev`. Now, and only now, write the state file entry's `wr4ppedUrl`, `lastPublishedAt` (the `importedAt` value) and `contentHash` (the hash computed in Step 4a). Writing `contentHash` only here is what lets Step 4a's skip mean "already live on wr4pped.dev".
 
 Handle errors specifically (see `references/api.md` and Error Handling below) — never report a generic failure.
 
@@ -121,9 +129,14 @@ Tell the user, briefly:
 - **No `gh` auth** → `gh auth login`, stop (Step 2).
 - **No `gist` scope** → `gh auth refresh -h github.com -s gist`, stop, let the user re-run (Step 4).
 - **No internet / `gh` network failure** → surface the underlying error, suggest checking connectivity, stop. Don't retry in a tight loop.
+- **Poll `429 slow_down`** → add 5 seconds to the polling interval and keep polling (RFC 8628). The current server doesn't send it, but handle it if it appears.
+- **Poll `404 invalid_device_code`** → the code is unknown or was already used (the server deletes it after the first `approved` poll). Stop and suggest re-running for a fresh code.
 - **Device-flow denied** → gist still published, `wr4pped.dev` link not created; no auto-retry (Step 5).
 - **Device code expired** → same distinction as denied; suggest re-running for a fresh code (Step 5).
 - **Gist API rate limit** → report the reset time (`gh api rate_limit --jq .resources.core`), stop; don't spin-retry.
-- **`wr4pped.dev` unreachable / 5xx** → distinct from "no internet": DNS/`gh` auth are fine, but `wr4pped.dev` itself seems down. The gist is still published independently; suggest retrying later — re-running is idempotent (Step 4e skips unchanged content, and the publish call upserts by `login`+`year` either way).
-- **Gist not found/private at import time** (edge case: deleted or re-privated between Step 4 and Step 6) → the API returns `404 gist_not_found`; tell the user plainly and suggest re-running (Step 4 will recreate it).
-- **Schema validation failure at import** (`422 invalid_schema`) — e.g. stale local JSON from before a schema change — tell the user to re-run `/wr4pped:github <year>` to regenerate, then re-run this skill.
+- **`wr4pped.dev` unreachable / 5xx** → distinct from "no internet": DNS/`gh` auth are fine, but `wr4pped.dev` itself seems down. The gist is still published independently; suggest retrying later — re-running is safe (Step 4a only skips content that already reached `wr4pped.dev`, and the publish call upserts by `login`+`year` either way).
+- **`401 unauthorized` from Step 6** → the token the poll just returned wasn't accepted. Tell the user and suggest re-running for a fresh code; don't loop.
+- **`404 gist_not_found` from Step 6** → the server couldn't fetch the gist from GitHub. It returns this for any failed fetch, not only a deleted or secret gist: GitHub rate-limiting the server's unauthenticated requests looks the same. If Step 4 just confirmed the gist is public, say it's likely a temporary server-side problem and suggest retrying later; otherwise suggest re-running (Step 4 will find or recreate a public gist).
+- **`429 rate_limited` from Step 6** → report it and stop; suggest retrying later. Not sent by the current server, but handle it if it appears.
+- **`400 invalid_request`** (either endpoint) → a field was missing from the request; report the server's `message` rather than a generic failure.
+- **Schema validation failure at import** (`422 invalid_schema`) — e.g. stale local JSON from before a schema change, or a blob whose `login`/`year` don't match the request (the server checks both) — tell the user to re-run `/wr4pped:github <year>` to regenerate, then re-run this skill.
