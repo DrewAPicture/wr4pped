@@ -127,17 +127,18 @@ This is a **separate auth step from `gh`** — `gh auth status` only proves loca
      [ $((SECONDS + iv + 30)) -lt 110 ] || break
      sleep "$iv"
      http=$(jq -c '{device_code}' "$W/start.json" | curl -sS --max-time 30 -X POST https://wr4pped.dev/api/auth/device/poll -H 'Content-Type: application/json' --data-binary @- -o "$W/poll.json" -w '%{http_code}') || { http=network_error; break; }
-     status=$(jq -r '.status // empty' "$W/poll.json" 2>/dev/null)
-     if [ "$http" = 429 ]; then echo $(( iv + 5 < 60 ? iv + 5 : 60 )) > "$W/interval"; elif [ "$http" != 200 ] || [ "$status" != pending ]; then break; fi
+     st=$(jq -r '.status // empty' "$W/poll.json" 2>/dev/null)
+     if [ "$http" = 429 ]; then echo $(( iv + 5 < 60 ? iv + 5 : 60 )) > "$W/interval"; elif [ "$http" != 200 ] || [ "$st" != pending ]; then break; fi
    done
    echo "HTTP $http"
    jq '{status, login, error}' "$W/poll.json" 2>/dev/null || head -c 500 "$W/poll.json" 2>/dev/null
-   if [ "$http" = 200 ] && [ "$status" = approved ]; then jq -r '"Authorization: Bearer \(.access_token)"' "$W/poll.json" > "$W/auth-header"; fi
+   if [ "$http" = 200 ] && [ "$st" = approved ]; then jq -r '"Authorization: Bearer \(.access_token)"' "$W/poll.json" > "$W/auth-header"; fi
    rm -f "$W/poll.json"
    ```
+   (The variable is `st`, not `status`: on macOS the Bash tool runs zsh, where `status` is read-only and assigning it aborts the command.)
    Then act on the result:
    - `HTTP 200`, `"pending"` (or `HTTP 429`) → run the same command again. The server answers `"expired"` once the code's `expires_in` has passed, so this always ends.
-   - `"approved"` → the token is now in `<work-dir>/auth-header`. Cross-check the printed `login` against Step 2's local `gh` login, **case-insensitively** (the server compares logins that way). If they differ, warn the user plainly (they may have approved under the wrong browser-logged-in account), delete the work directory and stop rather than proceeding silently. Otherwise continue to Step 6.
+   - `"approved"` → the token is now in `<work-dir>/auth-header`. Cross-check the printed `login` against Step 2's local `gh` login, **case-insensitively** (the server compares logins that way). If they differ, warn the user plainly, delete the work directory and stop rather than proceeding silently. Give both likely causes: they approved under the wrong browser-logged-in account, or (after a GitHub rename) `wr4pped.dev` still holds their old login, since it only refreshes the login when they sign in there; signing out of `wr4pped.dev` and back in, then re-running, fixes that. Otherwise continue to Step 6.
    - `"denied"` → stop. Tell the user plainly that the gist (Step 4) is still published and updated, but the `wr4pped.dev` link was not created — no auto-retry. (The server also answers `denied` if the approving account was deleted before the token was collected.)
    - `"expired"` → stop. Same "gist is fine, linking isn't" distinction; suggest re-running the command for a fresh code. (An approval that isn't collected before the code expires also comes back `expired`.)
    - Any other HTTP status or `network_error` → see Error Handling.
@@ -185,7 +186,7 @@ Whenever the run stops after Step 5 created the work directory, delete it first 
 - **Gist API rate limit** → report the reset time (`gh api rate_limit --jq .resources.core`), stop; don't spin-retry.
 - **`wr4pped.dev` unreachable / 5xx** (including `curl` timing out) → distinct from "no internet": DNS/`gh` auth are fine, but `wr4pped.dev` itself seems down. The gist is still published independently; suggest retrying later — re-running is safe (Step 4a only skips content that already reached `wr4pped.dev`, and the publish call upserts by `login`+`year` either way).
 - **`401 unauthorized` from Step 6** → the token wasn't accepted, or the `wr4pped.dev` account it belongs to no longer exists. Report the server's `message` and suggest re-running for a fresh code (signing in to `wr4pped.dev` again recreates a deleted account); don't loop.
-- **`403 forbidden` from Step 6** → the `login` sent isn't the token owner's own login. Step 6 sends the poll's `login`, so this means the account changed in between (e.g. a GitHub rename). Report the server's `message` and stop; don't retry with another login.
+- **`403 forbidden` from Step 6** → the `login` sent isn't the token owner's own login. Step 6 sends the poll's `login`, so this means the account changed in between (e.g. a GitHub rename). Report the server's `message` and stop; don't retry with another login. If it was a rename, signing out of `wr4pped.dev` and back in refreshes the stored login before a re-run.
 - **`404 gist_not_found` from Step 6** → the server couldn't fetch the gist from GitHub. It returns this for any failed fetch, not only a deleted or secret gist: GitHub rate-limiting the server's unauthenticated requests looks the same. If Step 4 just confirmed the gist is public, say it's likely a temporary server-side problem and suggest retrying later; otherwise suggest re-running (Step 4 will find or recreate a public gist).
 - **`429 rate_limited` from Step 6** → report it and stop; suggest retrying later. The current server has no rate limiting and doesn't send it, but handle it if it appears.
 - **`400 invalid_request`** (any endpoint) → a field was missing or malformed (e.g. a `gistId` that doesn't parse, a `year` that isn't four digits); report the server's `message` rather than a generic failure.
