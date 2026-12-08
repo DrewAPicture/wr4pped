@@ -8,6 +8,8 @@ Base URL: `https://wr4pped.dev/api`. All bodies are JSON. All error responses sh
 
 Device-flow endpoints are unauthenticated by design — that's how auth gets bootstrapped. `POST /wraps` requires `Authorization: Bearer <access_token>`.
 
+Every endpoint below can also return `500` — `{"error": {"code": "internal_error", "message": "..."}}` — on a server-side failure. The server has no rate limiting: the `429` codes listed below are reserved and not sent today.
+
 ## `POST /api/auth/device/start`
 
 Starts a device-code flow, modeled on GitHub's own device flow / RFC 8628.
@@ -31,7 +33,7 @@ Response `200`:
 - `expires_in` — seconds until this device code is no longer valid.
 - `interval` — minimum seconds between polls.
 
-Errors: `500` on server error minting a code (the body may not be JSON).
+Errors: `500 internal_error` on server error minting a code.
 
 ## `POST /api/auth/device/poll`
 
@@ -42,13 +44,14 @@ Request body:
 
 Response `200` (always, for the normal states — switch on `status`):
 - `{"status": "pending"}`
-- `{"status": "approved", "access_token": "opaque-session-token", "token_type": "bearer", "login": "octocat"}` — cross-check `login` against the local `gh` identity before proceeding. Returned once: the server deletes the device code after this response, so a later poll with the same code gets `404 invalid_device_code`. The token is valid for 30 days; the skill keeps it in memory for the current run only and never writes it to disk.
-- `{"status": "denied"}`
-- `{"status": "expired"}`
+- `{"status": "approved", "access_token": "opaque-session-token", "token_type": "bearer", "login": "octocat"}` — cross-check `login` against the local `gh` identity before proceeding. Returned once: the server deletes the device code after this response, so a later poll with the same code gets `404 invalid_device_code`. The token is valid for 30 days. The skill never prints it or puts it on a command line: it goes straight into an `Authorization` header file in a private (`700`) temp directory, which is deleted at the end of the run (SKILL.md Step 5).
+- `{"status": "denied"}` — the user denied the code, or the account that approved it was deleted before the token was collected.
+- `{"status": "expired"}` — the code expired, including an approval that wasn't collected before the code's `expires_in` ran out.
 
 Non-2xx only for real failures:
 - `400` — `{"error": {"code": "invalid_request", "message": "Missing \"device_code\""}}`
-- `404` — `{"error": {"code": "invalid_device_code", "message": "Device code not recognized."}}`
+- `404` — `{"error": {"code": "invalid_device_code", "message": "Device code not recognized."}}` — unknown code, or the token was already handed out.
+- `500` — `{"error": {"code": "internal_error", ...}}`
 - `429` — `{"error": {"code": "slow_down", ...}}` — reserved for RFC 8628 polling back-off; the current server doesn't send it. If it appears, add 5 seconds to the interval.
 
 ## `POST /api/wraps`
@@ -72,13 +75,18 @@ Response `200`:
   "updated": false
 }
 ```
-`updated: true` means this import overwrote a prior publish for the same `login`+`year`; `false` means it's the first. `url` is absolute when the server has its public base URL configured; otherwise it's a bare path (`/octocat/gh/2026`), which the skill prefixes with `https://wr4pped.dev`.
+- `gistId` — a gist id, or a gist URL (`https://gist.github.com/<owner>/<id>`); the server extracts the id. At most 64 characters once parsed.
+- `login` — must be the token owner's own GitHub login (compared case-insensitively), and must match the gist blob's `login`. The skill sends the `login` from the poll response.
+- `year` — a four-digit year, matching the gist blob's `year`.
+
+`updated: true` means this import overwrote a prior publish for the same `login`+`year`; `false` means it's the first. `url` is absolute when the server has its public base URL configured; otherwise it's a bare path (`/octocat/gh/2026`), which the skill prefixes with `https://wr4pped.dev`. The login in `url` uses GitHub's casing, whatever casing the request used.
 
 Errors:
-- `400` — `{"error": {"code": "invalid_request", "message": "Missing \"gistId\", \"login\", or \"year\""}}`
-- `401` — `{"error": {"code": "unauthorized", "message": "Access token invalid or expired"}}` (also for a missing or malformed `Authorization` header)
+- `400` — `{"error": {"code": "invalid_request", "message": "Missing \"gistId\", \"login\", or \"year\""}}` — also when `gistId` or `login` isn't a string, `gistId` doesn't parse as a gist id or URL or is over 64 characters, or `year` isn't four digits.
+- `401` — `{"error": {"code": "unauthorized", "message": "Access token invalid or expired"}}` — also for a missing or malformed `Authorization` header, and when the token's account no longer exists.
+- `403` — `{"error": {"code": "forbidden", "message": "You can only publish wraps for your own login (...)."}}` — `login` isn't the token owner's login.
 - `404` — `{"error": {"code": "gist_not_found", "message": "..."}}` — returned for any failure fetching the gist from GitHub: deleted, secret, or GitHub rate-limiting the server's unauthenticated requests.
-- `422` — `{"error": {"code": "invalid_schema", "message": "..."}}` — the gist's JSON isn't a wr4pped data blob, or its `login`/`year` don't match the request's.
+- `422` — `{"error": {"code": "invalid_schema", "message": "..."}}` — the gist's JSON isn't a wr4pped data blob, its `kind` isn't `github` (the only kind this endpoint publishes), or its `login`/`year` don't match the request's (login compared case-insensitively).
 - `500` — `{"error": {"code": "internal_error", "message": "Failed to publish wrap"}}`
 - `429` — `{"error": {"code": "rate_limited", ...}}` — reserved; the current server doesn't send it.
 
@@ -92,3 +100,5 @@ Response `200`:
 ```json
 { "wraps": [ { "login": "octocat", "year": 2026, "url": "https://wr4pped.dev/octocat/gh/2026", "importedAt": "2026-12-07T18:00:00Z" } ] }
 ```
+
+Errors: `500 internal_error`.

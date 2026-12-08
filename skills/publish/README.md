@@ -40,4 +40,5 @@ See `SKILL.md` for the full specification of the gist and device-flow steps.
 
 - [Claude Code](https://claude.com/claude-code)
 - [GitHub CLI](https://cli.github.com/) (`gh`), authenticated with the `gist` scope (`gh auth login`, or `gh auth refresh -h github.com -s gist` if already logged in without it)
+- `curl` and [`jq`](https://jqlang.org/), used to call wr4pped.dev without printing the access token
 - The `github` skill installed alongside this one, and its output for the year you're publishing (generated automatically if missing)
