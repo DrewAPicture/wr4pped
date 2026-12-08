@@ -201,6 +201,7 @@ From 3b + 3c:
 - **Net lines**: `linesAdded - linesRemoved`.
 - **Deletion ratio**: `linesRemoved / (linesAdded + linesRemoved)`, as a percentage — how much of the user's changed code was cleanup/removal rather than addition.
 - **Average commit size**: `(linesAdded + linesRemoved) / commits`.
+- **Divide-by-zero guard for every ratio in this step**: when a denominator is 0 (no 3c commits, no changed lines, no active days, no PRs), write `0` for that ratio. The commit count comes only from 3c, so it can be 0 even when 3b's search found commits (every 3b repo deleted, inaccessible, or with commits only off the default branch). Never write `NaN`, `Infinity` or `null`: Python's `json.dumps` writes `NaN`, which isn't valid JSON, and wr4pped.dev rejects a blob whose averages aren't numbers.
 - **Biggest single commit**: the one commit (across all of 3c's `nodes`) with the highest `additions + deletions`; keep just the two numbers — no repo name (see Step 5's "no repo/org names" note).
 - **PRs opened**, **issues opened**, **reviews given (approx.)**: `.total_count` from the three issue-search queries in 3b.
 - **Review-to-PR ratio**: `reviewsGiven / pullRequestsOpened` (guard against divide-by-zero if no PRs were opened) — a ratio notably above 1 is worth calling out as "gives more than they ask for."
