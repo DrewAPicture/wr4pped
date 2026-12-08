@@ -25,8 +25,8 @@ Response `200`:
 }
 ```
 
-- `challenge` — 32+ hex/base64url characters; goes in the gist and in the verify request.
-- `secret` — 32+ characters; sent only in the verify request (the server stores its hash). Never put it in the gist.
+- `challenge` — exactly 64 lowercase hex characters (32 random bytes); goes in the gist and in the verify request.
+- `secret` — 64 lowercase hex characters, like `challenge`; sent only in the verify request (the server stores its hash). Never put it in the gist.
 - `verifyFile` / `verifyContent` — the one file the verification gist must hold, and its content (a trailing newline is fine).
 - `expiresIn` — seconds until the challenge expires (10 minutes).
 
@@ -60,7 +60,7 @@ Response `200`:
 { "publishCode": "c0de…", "login": "OctoCat", "expiresIn": 300 }
 ```
 
-- `publishCode` — 32+ characters, single use, expires in 5 minutes, bound to the gist owner's GitHub account.
+- `publishCode` — 64 lowercase hex characters, single use, expires in 5 minutes, bound to the gist owner's GitHub account.
 - `login` — the gist owner's login, in GitHub's casing. The skill checks it against the local `gh` login, case-insensitively.
 
 Errors:
