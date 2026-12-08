@@ -15,7 +15,7 @@ There are two ways to install this, depending on what you want.
 
 ### Option A: install the plugin (recommended)
 
-This gets you the full plugin experience, including the `/wr4pped:github` slash command. In a Claude Code session:
+This gets you the full plugin experience, including the `/wr4pped:github` and `/wr4pped:publish` slash commands. In a Claude Code session:
 
 ```
 /plugin marketplace add DrewAPicture/wr4pped

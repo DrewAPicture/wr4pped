@@ -35,16 +35,22 @@ gh auth status -h github.com --active
 - The skill creates (and deletes) a gist, which needs the `gist` scope. If the output has a `Token scopes:` line and `gist` isn't in it, tell the user to run `gh auth refresh -h github.com -s gist` and stop. If there's no `Token scopes:` line (e.g. a token from `GH_TOKEN`), carry on; a missing permission then shows up as `gist_create_failed` in Step 5.
 
 ```
-gh api user --jq .login
+gh api --hostname github.com user --jq .login
 ```
 
-Record `login`.
+Record `login`. (`--hostname github.com` keeps this on the same host as the auth check above and the gist in Step 5, even when `GH_HOST` points `gh` at a GitHub Enterprise server.)
 
 ## Step 3: Locate or generate the JSON blob
 
 The expected file is `<this skill's base directory>/../github/output/<login>-<year>.json` — the sibling `github` skill's output.
 
-- **If it exists**: this is the data to publish. Trust its shape; don't re-validate the schema here — `wr4pped.dev` validates it server-side. Do check that it's really this account's data for this year, since the file name alone doesn't prove it (a copied or hand-renamed file):
+- **If it exists but its `generatedAt` isn't a number** (a cached file from before the `github` skill's current format, with dates and labels as strings): treat it as missing and follow the "does not exist" bullets below. Never send it: those files carry co-author names and emails and free-text notes that the current format leaves out, and the `github` skill doesn't reuse them either (its Step 2a regenerates the file).
+
+  ```
+  jq -e '(.generatedAt | type) == "number"' '<path-to-json-file>' >/dev/null && echo current
+  ```
+
+- **If it exists in the current format**: this is the data to publish. Trust the rest of its shape; don't re-validate the schema here — `wr4pped.dev` validates it server-side. Do check that it's really this account's data for this year, since the file name alone doesn't prove it (a copied or hand-renamed file):
 
   ```
   jq -r '"\(.login // "")\t\(.year // "")"' '<path-to-json-file>'
@@ -52,7 +58,7 @@ The expected file is `<this skill's base directory>/../github/output/<login>-<ye
 
   The login must equal Step 2's `login` ignoring case, and the year must be the requested year. If either differs (or `jq` can't read the file), tell the user what the file holds versus what was expected, suggest re-running `/wr4pped:github <year>` and choosing **refresh**, and stop. Step 5's script repeats this check before it makes any network call.
 - **If it does not exist and the `github` skill isn't installed next to this one** (no `<this skill's base directory>/../github/SKILL.md`, e.g. only `publish` was installed with `npx skills add ... --skill publish`): tell the user this skill needs the `github` skill installed alongside it (`npx skills add DrewAPicture/wr4pped --skill github`, or install the whole plugin) and stop.
-- **If it does not exist**: tell the user ("No GitHub Wrapped data found for `<year>` yet — running `/wr4pped:github <year>` first…") and run that skill's full flow before continuing. After it completes, re-resolve the path. If it's still missing (the nested run hit a hard error), stop and report that error — don't go on to publish missing data.
+- **If it does not exist**: tell the user ("No GitHub Wrapped data found for `<year>` yet — running `/wr4pped:github <year>` first…") and run that skill's full flow before continuing. After it completes, re-resolve the path and repeat this step's checks. If it's still missing or still in the old format (the nested run hit a hard error), stop and report that error — don't go on to publish missing data.
 
 ## Step 4: Skip if nothing has changed since the last successful publish
 
@@ -64,7 +70,7 @@ if command -v shasum >/dev/null; then shasum -a 256 '<path-to-json-file>'; elif 
 
 If this prints nothing (neither tool is installed, or it failed), there's no hash: skip this step's comparison and go on to Step 5, and Step 6 records the publish without a `contentHash`. Never compare or store an empty hash.
 
-Look up the entry keyed `<login>-<year>` in `<this skill's base directory>/output/published.json` (the file may not exist yet). An entry holds only `wr4ppedUrl`, `lastPublishedAt` and (when Step 4 could compute one) `contentHash`, and is written only after `wr4pped.dev` accepted a publish (Step 6), so it means "the content that is live on wr4pped.dev".
+Look up the entry keyed `<login>-<year>` in `<this skill's base directory>/output/published.json` (the file may not exist yet; if it isn't valid JSON, treat it as having no entry, and Step 6 starts it afresh). An entry holds only `wr4ppedUrl`, `lastPublishedAt` and (when Step 4 could compute one) `contentHash`, and is written only after `wr4pped.dev` accepted a publish (Step 6), so it means "the content that is live on wr4pped.dev".
 
 - If the entry's `contentHash` equals the current hash **and** it has a `wr4ppedUrl`, and the user didn't ask to publish again anyway: tell the user this year's data hasn't changed since the last publish (showing the stored `wr4ppedUrl` and `lastPublishedAt`), and stop. Add that this check only looks at this machine's record of its last publish, not at what `wr4pped.dev` is showing, so if they published from another machine since then (or the page shows something else), they can ask to publish again anyway.
 - If the user asked to publish again anyway (in the invocation or after that message), skip this comparison and continue. Keep the hash (if any): Step 6 writes it.
@@ -84,11 +90,11 @@ nl='
 '
 case "$year" in [0-9][0-9][0-9][0-9]) ;; *) echo "error: year must be four digits"; exit 64 ;; esac
 if ! jq -e 'type == "object"' "$blobf" >/dev/null 2>&1; then echo "error: $blobf is missing or isn't a JSON object"; exit 64; fi
+if ! jq -e '(.generatedAt | type) == "number"' "$blobf" >/dev/null 2>&1; then echo "error: $blobf is a cached file from before the github skill's current format; regenerate it with the github skill"; exit 64; fi
 if ! jq -e --arg l "$want" --arg y "$year" '(.login | type == "string") and (.login | ascii_downcase) == ($l | ascii_downcase) and ((.year | tostring) == $y)' "$blobf" >/dev/null 2>&1; then
   echo "error: $blobf holds login '$(jq -r '.login // ""' "$blobf" | head -c 60)' year '$(jq -r '.year // ""' "$blobf" | head -c 20)', expected '$want' '$year'"; exit 64
 fi
-hdrs=$(mktemp) || { echo "error: mktemp failed"; exit 70; }
-gist=; result=
+hdrs=; gist=; result=
 # On every exit (including Ctrl-C/TERM after the gist exists): delete the verification gist, then
 # print the last line, "result: <outcome>".
 finish() {
@@ -100,11 +106,12 @@ finish() {
     fi
     gist=
   fi
-  rm -f "$hdrs"
+  if [ -n "$hdrs" ]; then rm -f "$hdrs"; fi
   echo "result: ${result:-interrupted}"
 }
 trap finish EXIT
 trap 'exit 130' INT HUP TERM
+hdrs=$(mktemp) || { echo "mktemp: couldn't create a temporary file"; result=local_error; exit 0; }
 lc() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
 # post <path> <json-body>: sets http, body and retry_after; returns 1 on a network error.
 post() {
@@ -169,7 +176,8 @@ post /api/wraps/verify "$vreq" || neterr verify
 if [ "$http" = 404 ] && [ "$(errcode)" = gist_not_found ]; then
   echo "verify: gist not visible to the server yet, retrying in 5s"; sleep 5
   post /api/wraps/verify "$vreq" || neterr verify
-elif [ "$http" = 429 ] && wait_retry_after verify; then
+fi
+if [ "$http" = 429 ] && wait_retry_after verify; then
   post /api/wraps/verify "$vreq" || neterr verify
 fi
 vreq=
@@ -189,12 +197,14 @@ post /api/wraps "$(preq)" || neterr publish
 if [ "$http" = 409 ]; then
   echo "publish: 409 conflict, retrying once"; sleep 2
   post /api/wraps "$(preq)" || neterr publish
-elif [ "$http" = 429 ] && wait_retry_after publish; then
+fi
+if [ "$http" = 429 ] && wait_retry_after publish; then
   post /api/wraps "$(preq)" || neterr publish
 fi
 code=
 [ "$http" = 200 ] || fail publish publish_failed
-if ! printf '%s' "$body" | jq -e '.url | type == "string"' >/dev/null 2>&1; then
+# Step 6 pastes url and importedAt into a shell command, so accept only plain URL and timestamp characters.
+if ! printf '%s' "$body" | jq -e '(.url | type == "string" and test("^(https://[A-Za-z0-9.-]+)?/[A-Za-z0-9._~/-]*$")) and (.importedAt | type == "string" and test("^[0-9T:.Z+-]+$"))' >/dev/null 2>&1; then
   echo "publish: HTTP 200, response: $(printf '%s' "$body" | head -c 300)"; result=publish_failed; exit 0
 fi
 printf '%s' "$body" | jq -r --arg base https://wr4pped.dev '"url: \(if (.url | startswith("/")) then $base + .url else .url end)", "importedAt: \(.importedAt)", "updated: \(.updated)"'
@@ -210,7 +220,7 @@ What it does, in order:
 4. **Publish.** `POST /api/wraps` with `{publishCode, blob}`, the blob being the JSON file's content. `jq --slurpfile` builds the body and `curl --data-binary @-` reads it from stdin, so a large blob never goes on a command line. A `409 conflict` (two publishes racing) is retried once with the same code.
 5. **Cleanup.** On every exit once the gist's id is known (success, any failure, or a Ctrl-C/`TERM`; nothing can run after a `kill -9`) it deletes the gist with `gh api -X DELETE gists/<id>` (which, unlike `gh gist delete --yes`, works on every `gh` version) and prints a `cleanup:` line.
 
-Every `curl` call has `--max-time 30`. A `429 rate_limited` with a `Retry-After` of up to 120 seconds is waited out and retried once, at any step. The script prints one line per step (with the server's error `code` and `message` on a failure), then `url`, `importedAt` and `updated` on success, a `cleanup:` line if a gist was created, and as its last line `result: <outcome>`. The challenge `secret` and the `publishCode` are short-lived and single use; the script keeps them in shell variables, never writes them to a file, and never puts them on a command line (they reach `jq` through its environment and `curl` on stdin), so other local users can't read them from the process list. (It never names a variable `status` or `path`, which zsh reserves.)
+Every `curl` call has `--max-time 30`. A `429 rate_limited` with a `Retry-After` of up to 120 seconds is waited out and retried once, at any step (also when it answers the verify retry after `gist_not_found` or the publish retry after `409`). The script prints one line per step (with the server's error `code` and `message` on a failure), then `url`, `importedAt` and `updated` on success, a `cleanup:` line if a gist was created, and as its last line `result: <outcome>`. The challenge `secret` and the `publishCode` are short-lived and single use; the script keeps them in shell variables, never writes them to a file, and never puts them on a command line (they reach `jq` through its environment and `curl` on stdin), so other local users can't read them from the process list. (It never names a variable `status` or `path`, which zsh reserves.)
 
 Before acting on the result, read the `cleanup:` line. If it says `FAILED`, tell the user the temporary verification gist is still in their account and give them the `gh api -X DELETE gists/<id>` command it printed (it's secret and only holds the challenge text, so it's harmless, just clutter). If the output shows `gist: created …` but no `cleanup:` line (the command was killed outright), run `gh api -X DELETE gists/<id>` yourself.
 
@@ -230,9 +240,10 @@ Act on the `result:` line:
 - `network_error` → `curl` couldn't reach `wr4pped.dev` or timed out (its message is printed). If `gh` works, it's `wr4pped.dev` that's unreachable; suggest retrying later and stop.
 - `gist_create_failed` → `gh` couldn't create the gist (its message is printed). A missing `gist` scope (a `403`/`404`, or a message mentioning the scope) → `gh auth refresh -h github.com -s gist`, then re-run; a GitHub rate limit → report the reset time (`gh api rate_limit --jq .resources.core`); otherwise report `gh`'s message. Stop.
 - `login_mismatch` → `wr4pped.dev` verified the gist as belonging to a different login than Step 2's (e.g. the `gh` account changed while the skill was running). Nothing was published. Tell the user both logins and to check `gh auth status`; stop.
-- `challenge_failed`, `verify_failed`, `publish_failed` → act on the printed HTTP status and error code, per Error Handling below. Never report a generic failure.
+- `challenge_failed`, `verify_failed`, `publish_failed` → act on the printed HTTP status and error code, per Error Handling below. Never report a generic failure. One exception: `publish: HTTP 200, response: …` means `wr4pped.dev` accepted the request but answered without a usable `url`/`importedAt`, so the publish may well have gone through. Tell the user to check `https://wr4pped.dev/<login>/gh/<year>`, don't record anything in Step 6, and stop.
 - `interrupted` → the script was stopped before it finished; nothing is known to have been published. If there's no `cleanup:` line, check for a stray verification gist as described above. Re-run Step 5 if the user wants to continue.
-- A `usage:` or `error:` line instead of a result → an argument was missing or malformed (e.g. a `year` that isn't four digits, or a path that isn't a JSON file), or the file's `login`/`year` aren't the expected ones (Step 3's check); nothing was sent and no gist was created. Fix the argument and run it again, or for a login/year mismatch, handle it as in Step 3.
+- `local_error` → the script couldn't create a temporary file (`mktemp` failed; the disk or temp directory may be full or unwritable). Nothing was sent and no gist was created. Report it and stop.
+- A `usage:` or `error:` line instead of a result → an argument was missing or malformed (e.g. a `year` that isn't four digits, or a path that isn't a JSON file), or the file's `login`/`year` aren't the expected ones or it's in the old format (Step 3's checks); nothing was sent and no gist was created. Fix the argument and run it again, or for a login/year mismatch or an old-format file, handle it as in Step 3.
 
 ## Step 6: Record the publish
 
@@ -241,9 +252,12 @@ Only after `result: published`. The printed `url` is the shareable link (`https:
 ```
 mkdir -p '<this skill's base directory>/output'
 f='<this skill's base directory>/output/published.json'
+if [ -s "$f" ] && ! jq -e 'type == "object"' "$f" >/dev/null 2>&1; then echo "warning: $f wasn't a valid JSON object; starting a fresh record"; echo '{}' > "$f"; fi
 [ -s "$f" ] || echo '{}' > "$f"
-jq --arg k '<login>-<year>' --arg u '<url>' --arg t '<importedAt>' --arg h '<contentHash>' '.[$k] = ({wr4ppedUrl: $u, lastPublishedAt: $t} + (if $h == "" then {} else {contentHash: $h} end))' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+if jq --arg k '<login>-<year>' --arg u '<url>' --arg t '<importedAt>' --arg h '<contentHash>' '.[$k] = ({wr4ppedUrl: $u, lastPublishedAt: $t} + (if $h == "" then {} else {contentHash: $h} end))' "$f" > "$f.tmp" && mv "$f.tmp" "$f"; then echo recorded; else rm -f "$f.tmp"; echo "warning: couldn't update $f"; fi
 ```
+
+If it prints a `warning:` line, mention it in Step 7: the publish itself worked, but a corrupt record was replaced (earlier years' entries in it are gone, so their next publish won't be skipped) or this publish couldn't be recorded (the next run publishes again even if nothing changed).
 
 `contentHash` is the hash from Step 4; pass `''` when Step 4 had none, and the entry is then written without one (so Step 4 never skips on it). Writing it only here is what lets Step 4's skip mean "already live on wr4pped.dev". Never write the challenge `secret`, the `publishCode` or gist ids to this file.
 
