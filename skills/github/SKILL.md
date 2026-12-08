@@ -35,7 +35,8 @@ Record `login` and `id` (the GraphQL node ID) — both are needed in Step 3.
 
 Before asking the work-profile question or fetching anything, check whether `<this skill's base directory>/output/<login>-<year>.json` already exists (this is the same file Step 5 writes). This check is nearly free (one local file read) and can save every call in Step 3.
 
-- **If a cached file exists**: read it and tell the user cached data for `<login>-<year>` was found, including when it was generated so they know how stale it is (`generatedAt` is Unix seconds in v2 files, or an ISO string in older v1 files; show it as a date either way). Then ask (via `AskUserQuestion`) whether to **reuse it** (skip straight to Step 5a using this file — no GitHub API calls at all) or **refresh it** (proceed with Step 2b and Steps 3-5 as normal, overwriting the cache per Step 5).
+- **If a cached file exists but has no `"schemaVersion": 2`** (an older v1 file): treat it as if no cache existed and go on to Step 2b. Don't offer to reuse it: v1 files carry co-author names and emails and free-text notes that v2 no longer publishes, and Step 5 will overwrite it with a v2 file.
+- **If a cached v2 file exists**: read it and tell the user cached data for `<login>-<year>` was found, including when it was generated so they know how stale it is (`generatedAt` is Unix seconds; show it as a date). Then ask (via `AskUserQuestion`) whether to **reuse it** (skip straight to Step 5a using this file — no GitHub API calls at all) or **refresh it** (proceed with Step 2b and Steps 3-5 as normal, overwriting the cache per Step 5).
   - If the user chooses **reuse**: check whether the cached file already has an `isWorkProfile` field.
     - If present, skip Step 2b entirely (reuse the stored value) and jump straight to Step 5a.
     - If missing (an older file from before this field existed), ask Step 2b's question once, write the answer into the existing cached file (patch just that one field, no full refresh), then jump to Step 5a.
@@ -195,7 +196,7 @@ From 3b's harvested `(date-with-offset, repository.full_name)` commit list (see 
 
 From 3b + 3c:
 
-- **Real commit count**: sum of per-repo `totalCount` from 3c (preferred) or the commit search's `.total_count` if 3c coverage is partial.
+- **Real commit count**: sum of per-repo `totalCount` from 3c (preferred) or the commit search's `.total_count` if 3c coverage is partial. When you use the search fallback, set `approximateCommits: true` in the Step 5 blob, so the dashboard notes that commit totals, average commit size and lines per active day are estimates.
 - **Lines added / removed**: sums from 3c.
 - **Net lines**: `linesAdded - linesRemoved`.
 - **Deletion ratio**: `linesRemoved / (linesAdded + linesRemoved)`, as a percentage — how much of the user's changed code was cleanup/removal rather than addition.
@@ -255,9 +256,9 @@ This skill ships a committed template at `references/example.json` with the full
 
 Treat the schema as living, not locked: add stats as they come up, as numbers (wr4pped.dev rejects any field it doesn't know that holds text), and once a field ships, update `references/example.json` to match and keep every later run consistent with it. A new field the dashboard should show also needs a template change in both this repo and wr4pped-web.
 
-Older cached files in `output/` may be v1 (no `schemaVersion`, dates and labels as strings). The templates still render them unchanged, so a reuse in Step 2a works either way; a refresh rewrites the file as v2.
+Older cached files in `output/` may be v1 (no `schemaVersion`, dates and labels as strings). Step 2a never reuses them (they hold co-author emails and free text); the next run refreshes and rewrites the file as v2.
 
-Include the Step 2b answer as a top-level `isWorkProfile` boolean, alongside `login`/`year`. All the streak and weekend-ratio fields (`streaks.*`, `badges.workLifeBalance`) still get computed and written either way — `isWorkProfile` only tells the renderer in Step 7 what to do with them, it doesn't change what Step 3/4 collect.
+Include the Step 2b answer as a top-level `isWorkProfile` boolean, alongside `login`/`year`. Add `approximateCommits: true` when Step 4 used the commit search fallback (leave it out or set `false` otherwise). `averages`, `aiCoAuthorship` and `biggestCommit` are required (zeros for a year with no commits), and each `languages` item needs `name` and `weight`, each `languagesByLines` item `name`, `linesAdded` and `linesRemoved`. All the streak and weekend-ratio fields (`streaks.*`, `badges.workLifeBalance`) still get computed and written either way — `isWorkProfile` only tells the renderer in Step 7 what to do with them, it doesn't change what Step 3/4 collect.
 
 **No repo or org names appear anywhere in this blob, by design** — `firstCommitAt`/`lastCommitAt` are bare timestamps (no repo), `biggestCommit` carries only `additions`/`deletions`/`total` (no `.repo`), and there is no `topRepos` field at all. Repo/org identity is used internally (Steps 3-4) to group commits and weight languages, but once that grouping work is done, the repo-name string itself is discarded rather than carried into the JSON — only the aggregated numbers (counts, lines, dates, language weights) get written. This means the blob is safe to share without any name-redaction step: there's nothing identifying left to redact. If a future stat seems to need a repo name for context, default to omitting it rather than adding one back — this was a deliberate simplification, not an oversight.
 
