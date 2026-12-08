@@ -22,7 +22,7 @@ This skill depends on `skills/github`'s output for the requested year. If you ha
 
 - **One command, no browser.** No gist URL to paste and no code to type in — this skill drives the whole flow.
 - **A stable link per year.** Re-running this skill for the same year replaces the same wr4pped.dev page (`/<login>/gh/<year>`) rather than creating duplicates.
-- **Nothing left behind.** The verification gist is secret, holds only the challenge text, and is deleted at the end of every run, whether the publish worked or not.
+- **Nothing left behind.** The verification gist is secret, holds only the challenge text, and is deleted at the end of the run, whether the publish worked or not. If the run is killed while the gist is being created, its id was never printed, so it can't be deleted automatically: the skill then tells you how to find it (`gh gist list --secret`, look for the description `wr4pped.dev publish verification (temporary)`) and delete it.
 - **Skips redundant publishes.** If nothing's changed since your last successful publish, the skill tells you and skips the network round-trip instead of re-publishing a no-op.
 
 ## Layout

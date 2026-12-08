@@ -44,7 +44,13 @@ Record `login`.
 
 The expected file is `<this skill's base directory>/../github/output/<login>-<year>.json` — the sibling `github` skill's output.
 
-- **If it exists**: this is the data to publish. Trust its shape; don't re-validate the schema here — `wr4pped.dev` validates it server-side.
+- **If it exists**: this is the data to publish. Trust its shape; don't re-validate the schema here — `wr4pped.dev` validates it server-side. Do check that it's really this account's data for this year, since the file name alone doesn't prove it (a copied or hand-renamed file):
+
+  ```
+  jq -r '"\(.login // "")\t\(.year // "")"' '<path-to-json-file>'
+  ```
+
+  The login must equal Step 2's `login` ignoring case, and the year must be the requested year. If either differs (or `jq` can't read the file), tell the user what the file holds versus what was expected, suggest re-running `/wr4pped:github <year>` and choosing **refresh**, and stop. Step 5's script repeats this check before it makes any network call.
 - **If it does not exist and the `github` skill isn't installed next to this one** (no `<this skill's base directory>/../github/SKILL.md`, e.g. only `publish` was installed with `npx skills add ... --skill publish`): tell the user this skill needs the `github` skill installed alongside it (`npx skills add DrewAPicture/wr4pped --skill github`, or install the whole plugin) and stop.
 - **If it does not exist**: tell the user ("No GitHub Wrapped data found for `<year>` yet — running `/wr4pped:github <year>` first…") and run that skill's full flow before continuing. After it completes, re-resolve the path. If it's still missing (the nested run hit a hard error), stop and report that error — don't go on to publish missing data.
 
@@ -53,13 +59,15 @@ The expected file is `<this skill's base directory>/../github/output/<login>-<ye
 Do this before any network call. Compute the JSON file's SHA-256 (`shasum` ships with macOS, `sha256sum` with most Linux systems):
 
 ```
-{ shasum -a 256 '<path-to-json-file>' 2>/dev/null || sha256sum '<path-to-json-file>'; } | awk '{print $1}'
+if command -v shasum >/dev/null; then shasum -a 256 '<path-to-json-file>'; elif command -v sha256sum >/dev/null; then sha256sum '<path-to-json-file>'; fi | awk '{print $1}'
 ```
 
-Look up the entry keyed `<login>-<year>` in `<this skill's base directory>/output/published.json` (the file may not exist yet). An entry holds only `wr4ppedUrl`, `lastPublishedAt` and `contentHash`, and is written only after `wr4pped.dev` accepted a publish (Step 6), so it means "the content that is live on wr4pped.dev".
+If this prints nothing (neither tool is installed, or it failed), there's no hash: skip this step's comparison and go on to Step 5, and Step 6 records the publish without a `contentHash`. Never compare or store an empty hash.
+
+Look up the entry keyed `<login>-<year>` in `<this skill's base directory>/output/published.json` (the file may not exist yet). An entry holds only `wr4ppedUrl`, `lastPublishedAt` and (when Step 4 could compute one) `contentHash`, and is written only after `wr4pped.dev` accepted a publish (Step 6), so it means "the content that is live on wr4pped.dev".
 
 - If the entry's `contentHash` equals the current hash **and** it has a `wr4ppedUrl`, and the user didn't ask to publish again anyway: tell the user this year's data hasn't changed since the last publish (showing the stored `wr4ppedUrl` and `lastPublishedAt`), and stop. Add that this check only looks at this machine's record of its last publish, not at what `wr4pped.dev` is showing, so if they published from another machine since then (or the page shows something else), they can ask to publish again anyway.
-- If the user asked to publish again anyway (in the invocation or after that message), skip this comparison and continue. Keep the hash: Step 6 writes it.
+- If the user asked to publish again anyway (in the invocation or after that message), skip this comparison and continue. Keep the hash (if any): Step 6 writes it.
 - Otherwise (no file, no entry, a different hash), continue.
 
 ## Step 5: Verify identity and publish
@@ -76,6 +84,9 @@ nl='
 '
 case "$year" in [0-9][0-9][0-9][0-9]) ;; *) echo "error: year must be four digits"; exit 64 ;; esac
 if ! jq -e 'type == "object"' "$blobf" >/dev/null 2>&1; then echo "error: $blobf is missing or isn't a JSON object"; exit 64; fi
+if ! jq -e --arg l "$want" --arg y "$year" '(.login | type == "string") and (.login | ascii_downcase) == ($l | ascii_downcase) and ((.year | tostring) == $y)' "$blobf" >/dev/null 2>&1; then
+  echo "error: $blobf holds login '$(jq -r '.login // ""' "$blobf" | head -c 60)' year '$(jq -r '.year // ""' "$blobf" | head -c 20)', expected '$want' '$year'"; exit 64
+fi
 hdrs=$(mktemp) || { echo "error: mktemp failed"; exit 70; }
 gist=; result=
 # On every exit (including Ctrl-C/TERM after the gist exists): delete the verification gist, then
@@ -195,11 +206,20 @@ What it does, in order:
 2. **Verification gist.** `gh gist create --filename wr4pped-verify.txt -` with the content on stdin (`--filename` only names stdin content). There's no `--public`, so the gist is **secret**, and it holds only that one file. The gist id is the last path segment of the URL `gh` prints.
 3. **Verify.** `POST /api/wraps/verify` with `{challenge, secret, gistId}`. `wr4pped.dev` reads the gist from GitHub and replies with a single-use `publishCode` and the gist owner's `login`. If the first try gets `404 gist_not_found` (a brand-new gist can take a moment to be readable), it waits 5 seconds and tries once more. It then checks the returned `login` against Step 2's login, case-insensitively, and doesn't publish if they differ.
 4. **Publish.** `POST /api/wraps` with `{publishCode, blob}`, the blob being the JSON file's content. `jq --slurpfile` builds the body and `curl --data-binary @-` reads it from stdin, so a large blob never goes on a command line. A `409 conflict` (two publishes racing) is retried once with the same code.
-5. **Cleanup.** On every exit after the gist was created (success, any failure, or an interrupt) it runs `gh gist delete <id> --yes` and prints a `cleanup:` line.
+5. **Cleanup.** On every exit once the gist's id is known (success, any failure, or a Ctrl-C/`TERM`; nothing can run after a `kill -9`) it runs `gh gist delete <id> --yes` and prints a `cleanup:` line.
 
 Every `curl` call has `--max-time 30`. A `429 rate_limited` with a `Retry-After` of up to 120 seconds is waited out and retried once, at any step. The script prints one line per step (with the server's error `code` and `message` on a failure), then `url`, `importedAt` and `updated` on success, a `cleanup:` line if a gist was created, and as its last line `result: <outcome>`. The challenge `secret` and the `publishCode` are short-lived and single use; the script keeps them in shell variables and never writes them to a file. (It never names a variable `status` or `path`, which zsh reserves.)
 
 Before acting on the result, read the `cleanup:` line. If it says `FAILED`, tell the user the temporary verification gist is still in their account and give them the `gh gist delete <id> --yes` command it printed (it's secret and only holds the challenge text, so it's harmless, just clutter). If the output shows `gist: created …` but no `cleanup:` line (the command was killed outright), run `gh gist delete <id> --yes` yourself.
+
+If the output ends without a `gist: created …` line but the run was stopped after `challenge: ok` (a `result: interrupted` line, or no `result:` line at all), it may have been stopped while `gh gist create` was running: the gist may exist, but its id was never printed, so the script couldn't delete it. Tell the user to look for it and delete it themselves:
+
+```
+gh gist list --secret --limit 100 | grep 'wr4pped.dev publish verification'
+gh gist delete <id> --yes
+```
+
+`gh gist list` doesn't show file names, so this matches the gist's description, `wr4pped.dev publish verification (temporary)`; the first column of a matching line is the id. Such a gist holds only `wr4pped-verify.txt` with the challenge text, so it's harmless, just clutter.
 
 Act on the `result:` line:
 
@@ -209,20 +229,21 @@ Act on the `result:` line:
 - `gist_create_failed` → `gh` couldn't create the gist (its message is printed). A missing `gist` scope (a `403`/`404`, or a message mentioning the scope) → `gh auth refresh -h github.com -s gist`, then re-run; a GitHub rate limit → report the reset time (`gh api rate_limit --jq .resources.core`); otherwise report `gh`'s message. Stop.
 - `login_mismatch` → `wr4pped.dev` verified the gist as belonging to a different login than Step 2's (e.g. the `gh` account changed while the skill was running). Nothing was published. Tell the user both logins and to check `gh auth status`; stop.
 - `challenge_failed`, `verify_failed`, `publish_failed` → act on the printed HTTP status and error code, per Error Handling below. Never report a generic failure.
-- `interrupted` → the script was stopped before it finished; nothing is known to have been published. Re-run Step 5 if the user wants to continue.
-- A `usage:` or `error:` line instead of a result → an argument was missing or malformed (e.g. a `year` that isn't four digits, or a path that isn't a JSON file); fix it and run it again.
+- `interrupted` → the script was stopped before it finished; nothing is known to have been published. If there's no `cleanup:` line, check for a stray verification gist as described above. Re-run Step 5 if the user wants to continue.
+- A `usage:` or `error:` line instead of a result → an argument was missing or malformed (e.g. a `year` that isn't four digits, or a path that isn't a JSON file), or the file's `login`/`year` aren't the expected ones (Step 3's check); nothing was sent and no gist was created. Fix the argument and run it again, or for a login/year mismatch, handle it as in Step 3.
 
 ## Step 6: Record the publish
 
 Only after `result: published`. The printed `url` is the shareable link (`https://wr4pped.dev/<login>/gh/<year>`, with GitHub's casing of the login; the script already prefixes `https://wr4pped.dev` to a bare path). Write the `<login>-<year>` entry of `<this skill's base directory>/output/published.json`, keeping other entries:
 
 ```
-f='<this skill directory>/output/published.json'
+mkdir -p '<this skill's base directory>/output'
+f='<this skill's base directory>/output/published.json'
 [ -s "$f" ] || echo '{}' > "$f"
-jq --arg k '<login>-<year>' --arg u '<url>' --arg t '<importedAt>' --arg h '<contentHash>' '.[$k] = {wr4ppedUrl: $u, lastPublishedAt: $t, contentHash: $h}' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+jq --arg k '<login>-<year>' --arg u '<url>' --arg t '<importedAt>' --arg h '<contentHash>' '.[$k] = ({wr4ppedUrl: $u, lastPublishedAt: $t} + (if $h == "" then {} else {contentHash: $h} end))' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
 ```
 
-`contentHash` is the hash from Step 4. Writing it only here is what lets Step 4's skip mean "already live on wr4pped.dev". Never write the challenge `secret`, the `publishCode` or gist ids to this file.
+`contentHash` is the hash from Step 4; pass `''` when Step 4 had none, and the entry is then written without one (so Step 4 never skips on it). Writing it only here is what lets Step 4's skip mean "already live on wr4pped.dev". Never write the challenge `secret`, the `publishCode` or gist ids to this file.
 
 ## Step 7: Report back
 
