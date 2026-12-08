@@ -52,7 +52,7 @@ Naming convention: gist **description** is `wr4pped-<login>-<year>`; gist **file
 Do this first, before any network call. Compute the JSON file's SHA-256 and look up the entry keyed `<login>-<year>` in `<this skill's base directory>/output/gists.json`. Its `contentHash` is only ever written by Step 6, after `wr4pped.dev` accepted the publish, so it means "the content that is live on wr4pped.dev".
 
 - If the entry has a `contentHash` equal to the current hash **and** a `wr4ppedUrl`, skip Steps 4b–6: tell the user this year's data hasn't changed since the last publish (showing the stored `wr4ppedUrl` and `lastPublishedAt`), and stop here. Add that this check only looks at this machine's record of its last publish, not at what `wr4pped.dev` is showing, so if they published from another machine since then (or the page shows something else), they can ask to publish again anyway.
-- If the user asked to publish again anyway (in the invocation or after that message), skip this check and continue.
+- If the user asked to publish again anyway (in the invocation or after that message), skip this comparison and continue (still keep the hash computed above: Step 6 writes it).
 - Otherwise (no entry, no `contentHash`, a different hash, or no `wr4ppedUrl`), continue. This also covers a previous run that updated the gist but failed to link it on `wr4pped.dev` (denied, expired, server error): that run never wrote `contentHash`, so re-running goes through the whole flow again.
 
 ### 4b. Check the cached gist id
@@ -114,30 +114,31 @@ This is a **separate auth step from `gh`** — `gh auth status` only proves loca
    ```
    W='<work-dir>'; umask 077
    curl -sS --max-time 30 -X POST https://wr4pped.dev/api/auth/device/start -H 'Content-Type: application/json' -d '{}' -o "$W/start.json" -w 'HTTP %{http_code}\n'
-   jq '{user_code, verification_uri, expires_in, interval}' "$W/start.json" 2>/dev/null || head -c 500 "$W/start.json"
+   jq '{user_code, verification_uri, expires_in, interval, error}' "$W/start.json" 2>/dev/null || { grep -q device_code "$W/start.json" && echo '(unparseable response withheld)' || head -c 500 "$W/start.json"; }
    jq -r '.interval // 5' "$W/start.json" > "$W/interval.tmp" 2>/dev/null && mv "$W/interval.tmp" "$W/interval"
    ```
-   Anything but `HTTP 200` with those fields → see Error Handling.
+   Anything but `HTTP 200` with those fields → see Error Handling, and report the printed `error` object's `message` when there is one.
 3. If `verification_uri` comes back as a bare path starting with `/` (the server returns one when its public base URL isn't configured), prefix `https://wr4pped.dev`. Show the user the `user_code` and `verification_uri` plainly and pause — this is a blocking, explained step, not silent background polling:
    ```
    To finish publishing, open https://wr4pped.dev/device and enter code: ABCD-1234
    If it asks you to sign in first, sign in with GitHub, then open https://wr4pped.dev/device again and enter the code there.
    ```
    Keep the second line: approving needs a `wr4pped.dev` login, and after signing in the site lands on its dashboard, not back on the device page, so a first-time or signed-out user has to go back to it.
-4. Poll. This command polls every `interval` seconds (kept between 1 and 60; 5 if missing or not a whole number) for up to about 110 seconds per call (it stops early enough that a last sleep plus a slow request still finishes inside the Bash tool's default 120-second timeout; don't run it in the background), then prints only the HTTP status and the response's `status`, `login` and `error`. On `approved` it writes the token straight into an `Authorization` header file in the work directory, which Step 6's `curl` reads, and the raw response is deleted:
+4. Poll. This command polls every `interval` seconds (kept between 1 and 60; 5 if missing or not a whole number) for up to about 110 seconds per call (it stops early enough that a last sleep plus a slow request still finishes inside the Bash tool's default 120-second timeout; don't run it in the background), always polls at least once, then prints only the HTTP status and the response's `status`, `login` and `error`. On `approved` it writes the token straight into an `Authorization` header file in the work directory, which Step 6's `curl` reads, and the raw response is deleted:
    ```
-   W='<work-dir>'; umask 077
+   W='<work-dir>'; umask 077; t0=$SECONDS; n=0
    while :; do
      iv=$(cat "$W/interval" 2>/dev/null); case "$iv" in [1-9]|[1-5][0-9]|60) ;; ''|*[!0-9]*) iv=5;; 0|00) iv=1;; *) iv=60;; esac
-     [ $((SECONDS + iv + 30)) -lt 110 ] || break
+     [ "$n" = 0 ] || [ $((SECONDS - t0 + iv + 30)) -lt 110 ] || break
+     n=1
      sleep "$iv"
      rm -f "$W/poll.json"
-     http=$(jq -c '{device_code}' "$W/start.json" | curl -sS --max-time 30 -X POST https://wr4pped.dev/api/auth/device/poll -H 'Content-Type: application/json' --data-binary @- -o "$W/poll.json" -w '%{http_code}') || { http=network_error; break; }
+     http=$(jq -c '{device_code}' "$W/start.json" | curl -sS --max-time 30 -X POST https://wr4pped.dev/api/auth/device/poll -H 'Content-Type: application/json' --data-binary @- -o "$W/poll.json" -w '%{http_code}') || { http=network_error; rm -f "$W/poll.json"; break; }
      st=$(jq -r '.status // empty' "$W/poll.json" 2>/dev/null)
      if [ "$http" = 429 ]; then echo $(( iv + 5 < 60 ? iv + 5 : 60 )) > "$W/interval"; elif [ "$http" != 200 ] || [ "$st" != pending ]; then break; fi
    done
    echo "HTTP $http"
-   jq '{status, login, error}' "$W/poll.json" 2>/dev/null || head -c 500 "$W/poll.json" 2>/dev/null
+   jq '{status, login, error}' "$W/poll.json" 2>/dev/null || { grep -q access_token "$W/poll.json" 2>/dev/null && echo '(unparseable response withheld)' || head -c 500 "$W/poll.json" 2>/dev/null; }
    if [ "$http" = 200 ] && [ "$st" = approved ]; then jq -r '"Authorization: Bearer \(.access_token)"' "$W/poll.json" > "$W/auth-header"; fi
    rm -f "$W/poll.json"
    ```
