@@ -41,3 +41,4 @@ See `SKILL.md` for the full specification of how data is gathered, computed, and
 
 - [Claude Code](https://claude.com/claude-code)
 - [GitHub CLI](https://cli.github.com/) (`gh`), authenticated (`gh auth login`)
+- For the automatic publish to wr4pped.dev: the [`publish`](../publish/) skill installed alongside, `gh` with the `gist` scope, and `curl` and `jq` (see its README). Say "local only" to skip publishing.

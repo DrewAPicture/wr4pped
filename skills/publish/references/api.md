@@ -86,7 +86,7 @@ Response `200`:
 ```
 
 - `url` — the shareable page, `/w/<id>`, where `<id>` is 8 random characters (from `23456789bcdfghjkmnpqrstvwxyz`) assigned on the first publish and kept on every republish of the same kind and year. It never contains the login. Absolute when the server has its public base URL configured; otherwise a bare path, which the skill prefixes with `https://wr4pped.dev`.
-- `updated` — `true` when this replaced an earlier publish for the same account and year.
+- `updated` — `true` when this replaced an earlier publish for the same kind, account and year.
 
 The publish is an upsert keyed by the kind, the GitHub account (numeric id) and the year, so re-publishing replaces the same page at the same URL. The code is consumed only on success, but still expires after 5 minutes.
 

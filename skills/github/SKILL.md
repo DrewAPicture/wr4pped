@@ -13,7 +13,7 @@ This skill is **self-only by design**: it always reports on the `gh`-authenticat
 
 ## Step 1: Parse the invocation
 
-Extract optional `[year]` from the arguments.
+Extract optional `[year]` from the arguments. Also note whether the user asked to keep this run local ("don't publish", "local only"); Step 10 uses it.
 
 If omitted, default to the **most recently completed calendar year** (i.e. last year, not the current in-progress year) — a "wrapped" looks back at a finished year. Compute this from today's date; don't guess.
 
