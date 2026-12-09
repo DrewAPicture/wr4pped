@@ -1,0 +1,122 @@
+# wr4pped.dev API — publish skill contract
+
+Base URL: `https://wr4pped.dev`. All endpoints are unauthenticated; bodies are JSON. Error responses share this shape:
+
+```json
+{ "error": { "code": "string_error_code", "message": "human-readable message" } }
+```
+
+Identity is proved with a GitHub gist instead of a wr4pped.dev login or token: the server issues a challenge, the client puts it in a secret gist in the user's own account (via `gh`), and the server reads that gist from GitHub to learn who owns it. There are no bearer tokens, no `/device` page and no browser step.
+
+Every endpoint can also return `500 internal_error` on a server-side failure, and `429 rate_limited` (per IP) with a `Retry-After` header. A deployment that doesn't have these routes yet answers `404` with a non-JSON page (`Cannot POST …`).
+
+## 1. `POST /api/wraps/challenge`
+
+Request body: `{}`.
+
+Response `200`:
+```json
+{
+  "challenge": "3f1c…",
+  "secret": "9b2e…",
+  "verifyFile": "wr4pped-verify.txt",
+  "verifyContent": "wr4pped-verify:3f1c…",
+  "expiresIn": 600
+}
+```
+
+- `challenge` — exactly 64 lowercase hex characters (32 random bytes); goes in the gist and in the verify request.
+- `secret` — 64 lowercase hex characters, like `challenge`; sent only in the verify request (the server stores its hash). Never put it in the gist.
+- `verifyFile` / `verifyContent` — the one file the verification gist must hold, and its content (a trailing newline is fine).
+- `expiresIn` — seconds until the challenge expires (10 minutes).
+
+Errors: `429 rate_limited`, `500 internal_error`.
+
+## 2. Verification gist (client side, no wr4pped.dev call)
+
+Create a **secret** gist (no `--public`) holding exactly one file, `verifyFile`, with content `verifyContent`, and nothing else:
+
+```
+printf '%s\n' "$verifyContent" | gh gist create --filename wr4pped-verify.txt -
+```
+
+`--filename` names content read from stdin. `gh` prints the gist URL; the id is its last path segment. Secret gists are unlisted but readable by anyone with the id, which is how the server can read it without any access to the user's account.
+
+## 3. `POST /api/wraps/verify`
+
+Request body:
+```json
+{ "challenge": "3f1c…", "secret": "9b2e…", "gistId": "aa5a315d61ae9438b18d" }
+```
+
+`gistId` may be a gist id or a gist URL.
+
+The server checks the challenge (exists, unused, unexpired, secret matches), fetches the gist from GitHub's API (authenticated only as the wr4pped.dev OAuth app, for its higher rate limit; that grants no access to anyone's account), requires `wr4pped-verify.txt` whose trimmed content equals `wr4pped-verify:<challenge>`, and records the gist owner's numeric id and login. The challenge is then used up: a second verify with it gets `400 invalid_challenge`.
+
+Each verify that gets past the challenge and secret checks spends one of the challenge's **5 attempts** before the GitHub fetch, whatever the outcome (`gist_not_found`, `verification_failed`, `github_unavailable`). After 5, the challenge is unusable and every further verify gets `400 invalid_challenge`: start over with a new challenge (and a new gist). The skill's script spends at most 2 attempts per run (the first try and its one `gist_not_found` retry).
+
+Response `200`:
+```json
+{ "publishCode": "c0de…", "login": "OctoCat", "expiresIn": 300 }
+```
+
+- `publishCode` — 64 lowercase hex characters, single use, expires in 5 minutes, bound to the gist owner's GitHub account.
+- `login` — the gist owner's login, in GitHub's casing. The skill checks it against the local `gh` login, case-insensitively.
+
+Errors:
+- `400 invalid_request` — `gistId` is missing or isn't a gist id or URL.
+- `400 invalid_challenge` — the challenge is unknown, expired, already used, out of attempts (5 per challenge, see above), or the secret doesn't match (the server doesn't say which). Start over with a new challenge.
+- `404 gist_not_found` — GitHub returned 404 for the gist. A just-created gist can take a few seconds to be readable; the skill waits 5 seconds and retries once.
+- `422 verification_failed` — the gist has no `wr4pped-verify.txt`, or its content isn't `wr4pped-verify:<challenge>`.
+- `502 github_unavailable` — the server couldn't reach GitHub or GitHub refused the request (rate limit, outage, timeout). Retry later.
+- `429 rate_limited`, `500 internal_error`.
+
+## 4. `POST /api/wraps`
+
+Request body (route body limit about 1 MB):
+```json
+{ "publishCode": "c0de…", "blob": { "kind": "github", "login": "octocat", "year": 2026, "…": "…" } }
+```
+
+`blob` is the `github` skill's output JSON, unchanged. The skill builds this body with `jq --slurpfile` and sends it to `curl` on stdin (`--data-binary @-`), so the blob never goes on a command line.
+
+Response `200`:
+```json
+{ "url": "https://wr4pped.dev/OctoCat/gh/2026", "importedAt": "2026-12-08T18:00:00Z", "updated": false }
+```
+
+- `url` — the shareable page, `/<login>/gh/<year>` with GitHub's casing of the login. Absolute when the server has its public base URL configured; otherwise a bare path, which the skill prefixes with `https://wr4pped.dev`.
+- `updated` — `true` when this replaced an earlier publish for the same account and year.
+
+The publish is an upsert keyed by the GitHub account (numeric id) and year, so re-publishing replaces the same page. The code is consumed only on success, but still expires after 5 minutes.
+
+Errors:
+- `401 invalid_publish_code` — the code is unknown, expired or already used. Start over from a new challenge.
+- `403 owner_mismatch` — `blob.login` isn't the verified gist owner's login (compared case-insensitively): `gh` is logged in as another account, or the blob is stale (e.g. from before a GitHub rename). Regenerate the blob with the `github` skill (choose refresh).
+- `422 invalid_schema` — the blob (or the `blob` field) is missing, isn't a valid wr4pped data blob, or its `kind` isn't `github`. Regenerate it with the `github` skill (choose refresh).
+- `413 payload_too_large` — the request body is over the 1 MB limit.
+- `409 conflict` — a concurrent publish for the same account and year; retry (the skill retries once with the same code).
+- `429 rate_limited`, `500 internal_error`.
+
+## 5. Cleanup (client side)
+
+Delete the verification gist afterwards, whether the publish succeeded or failed:
+
+```
+gh api --hostname github.com -X DELETE gists/<gistId>
+```
+
+(`gh gist delete <gistId> --yes` does the same on recent `gh`, but older releases don't have `--yes`.)
+
+## `GET /api/wraps/recent`
+
+Public. Not called by this skill — included for completeness since it shares the same server and data model. Powers the `wr4pped.dev` homepage ticker.
+
+Query param: `limit` (default 20, max 50).
+
+Response `200`:
+```json
+{ "wraps": [ { "login": "octocat", "year": 2026, "url": "https://wr4pped.dev/octocat/gh/2026", "importedAt": "2026-12-07T18:00:00Z" } ] }
+```
+
+Errors: `500 internal_error`.

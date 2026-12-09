@@ -7,6 +7,7 @@ A Claude Code plugin collecting skills that turn a year of activity into a share
 ## Skills
 
 - **[`github`](skills/github/)** — your GitHub year in review: commits, lines changed, PRs, reviews, languages, streaks, and more, rendered in one of five random themes. Invoke as `/wr4pped:github`.
+- **[`publish`](skills/publish/)** — publish a year's `github` dashboard to [wr4pped.dev](https://wr4pped.dev) as a shareable link, without leaving Claude Code: `gh` proves your GitHub identity with a temporary secret gist (deleted straight away) and the data goes directly to wr4pped.dev. Needs the [GitHub CLI](https://cli.github.com/) logged in with the `gist` scope. Invoke as `/wr4pped:publish`.
 
 ## Usage
 
@@ -14,7 +15,7 @@ There are two ways to install this, depending on what you want.
 
 ### Option A: install the plugin (recommended)
 
-This gets you the full plugin experience, including the `/wr4pped:github` slash command. In a Claude Code session:
+This gets you the full plugin experience, including the `/wr4pped:github` and `/wr4pped:publish` slash commands. In a Claude Code session:
 
 ```
 /plugin marketplace add DrewAPicture/wr4pped
@@ -25,19 +26,23 @@ Then, in Claude Code:
 
 ```
 /wr4pped:github [year]
+/wr4pped:publish [year]
 ```
 
-### Option B: install just the skill with `npx skills`
+### Option B: install just a skill with `npx skills`
 
-[`npx skills`](https://github.com/vercel-labs/skills) doesn't know about plugins — it only discovers and installs individual skills. This repo currently has one skill, `github`, so this works too:
+[`npx skills`](https://github.com/vercel-labs/skills) doesn't know about plugins — it only discovers and installs individual skills. This repo has two skills, `github` and `publish`, so this works too:
 
 ```bash
 npx skills add DrewAPicture/wr4pped --skill github
+npx skills add DrewAPicture/wr4pped --skill publish
 ```
 
-With this path, invoke the skill however `npx skills` surfaces installed skills for your setup (not as `/wr4pped:github`, since that slash-command form only exists for plugins installed via Option A).
+`publish` publishes the `github` skill's output, so install `github` too if you install `publish` this way.
 
-See that skill's own README (linked above) for details on what it does and how it works.
+With this path, invoke a skill however `npx skills` surfaces installed skills for your setup (not as `/wr4pped:github`/`/wr4pped:publish`, since that slash-command form only exists for plugins installed via Option A).
+
+See each skill's own README (linked above) for details on what it does and how it works.
 
 ## Requirements
 
