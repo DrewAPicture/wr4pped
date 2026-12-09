@@ -1,11 +1,11 @@
 ---
 name: github
-description: Generate a Spotify-Wrapped-style dark-mode dashboard (randomly themed as a Hackers 1995 terminal, a neon arcade cabinet, a New Year's Eve celebration, a garish 90s Geocities homepage, or GitHub's own native dark-mode UI) of the logged-in GitHub user's own yearly activity — commits, lines added/removed, PRs, reviews, issues, top languages, top repos, streaks, and other highlights — saved as a local HTML file and published to wr4pped.dev as a shareable link. Use when the user asks for a "GitHub wrapped", a yearly GitHub recap/stats dashboard, "my GitHub year in review", or runs /wr4pped:github [year].
+description: Generate a Spotify-Wrapped-style dashboard (randomly themed as a Hackers 1995 terminal, a neon arcade cabinet, a New Year's Eve celebration, a garish 90s Geocities homepage, GitHub's own native dark-mode UI, a mid-2000s social profile, a plain classified-ads listing, an old link-aggregator front page, a 1997 starfield homepage, or a neon light-grid) of the logged-in GitHub user's own yearly activity — commits, lines added/removed, PRs, reviews, issues, top languages, top repos, streaks, and other highlights — saved as a local HTML file and published to wr4pped.dev as a shareable link. Use when the user asks for a "GitHub wrapped", a yearly GitHub recap/stats dashboard, "my GitHub year in review", or runs /wr4pped:github [year].
 user-invocable: true
 argument-hint: "[year]"
 ---
 
-Generate a "GitHub Wrapped" dashboard: a Spotify-Wrapped-style recap of the currently-authenticated GitHub user's activity for one year, in a theme **randomly picked by the skill** (Step 5a, not chosen by the user) from five options — the hacking-terminal look of *Hackers* (1995), a neon pixel-art arcade cabinet, a gold-and-champagne New Year's Eve celebration with confetti, an intentionally-garish 90s Geocities homepage pastiche, or GitHub's own real dark-mode UI — saved as a local HTML file (Step 8), then published to `wr4pped.dev` as a shareable link (Step 10).
+Generate a "GitHub Wrapped" dashboard: a Spotify-Wrapped-style recap of the currently-authenticated GitHub user's activity for one year, in a theme **randomly picked by the skill** (Step 5a, not chosen by the user) from ten options — the hacking-terminal look of *Hackers* (1995), a neon pixel-art arcade cabinet, a gold-and-champagne New Year's Eve celebration with confetti, an intentionally-garish 90s Geocities homepage pastiche, GitHub's own real dark-mode UI, a mid-2000s social-network profile with a Top 8, a bare-bones classified-ads listing, an old link-aggregator front page with vote arrows, a quiet 1997 starfield homepage, or a 2010-style neon light-grid — saved as a local HTML file (Step 8), then published to `wr4pped.dev` as a shareable link (Step 10).
 
 This skill is **self-only by design**: it always reports on the `gh`-authenticated account, never an arbitrary username. That's what makes it possible to get real private-repo numbers instead of GitHub's public-profile-safe (and heavily masked) contribution stats — see Step 3.
 
@@ -265,16 +265,21 @@ Include the Step 2b answer as a top-level `isWorkProfile` boolean, alongside `lo
 
 ### 5a. Randomly pick a theme
 
-This skill ships four complete, pre-built themes as literal template files in `references/templates/` (next to this `SKILL.md`):
+This skill ships ten complete, pre-built themes as literal template files in `references/templates/` (next to this `SKILL.md`):
 - `references/templates/hackers.html` — green-on-black *Hackers* (1995) terminal look.
 - `references/templates/arcade.html` — neon pixel-art arcade-cabinet look.
 - `references/templates/nye.html` — New Year's Eve gold/champagne celebration look, with confetti bursts on tab taps and modal closes.
 - `references/templates/geocities.html` — intentionally-garish late-90s personal-homepage pastiche (marquee, mismatched borders, mouse-trail sparkles, blinking text).
 - `references/templates/github.html` — GitHub's own real dark-mode UI, lifted directly from its actual color tokens and contribution-graph scale. Calm and native-feeling by design — no glow/scanlines/confetti/motion theatrics like the other four.
+- `references/templates/top8.html` — mid-2000s social-network profile: blue top bar, two-column profile with a "Contacting" box, blue interests tables, and a Top 8 of languages.
+- `references/templates/classifieds.html` — bare-bones classified-ads site: white page, default serif type, blue links, every stat listed as a posting.
+- `references/templates/upvote.html` — old link-aggregator front page: folder tabs, a ranked list of stat "posts" with vote arrows, and a sidebar.
+- `references/templates/cosmos.html` — quiet 1997 hand-written homepage on a black starfield: centered Times text, bevelled tables, orb bullets.
+- `references/templates/grid.html` — 2010-style neon sci-fi grid: black glass panels edged in white-cyan light lines, orange accents, a perspective grid floor.
 
-All five are fully built, tested HTML files that read from the exact same data blob schema — there is no per-theme data difference, only presentation.
+All ten are fully built, tested HTML files that read from the exact same data blob schema — there is no per-theme data difference, only presentation.
 
-**Don't ask the user which theme to use.** Pick one at random yourself (equal odds across all five) after Step 5 writes the data blob and before Step 6 — the randomness is part of the fun of a "wrapped" reveal. Mention which theme got picked when you report back in Step 9, so the user isn't left guessing why their dashboard looks the way it does, but don't ask for a preference first and don't let the user veto the pick mid-run — if they want a different theme, that's a new invocation.
+**Don't ask the user which theme to use.** Pick one at random yourself (equal odds across all ten) after Step 5 writes the data blob and before Step 6 — the randomness is part of the fun of a "wrapped" reveal. Mention which theme got picked when you report back in Step 9, so the user isn't left guessing why their dashboard looks the way it does, but don't ask for a preference first and don't let the user veto the pick mid-run — if they want a different theme, that's a new invocation.
 
 If a new theme is added later, add its filename to this random pool; nothing about Steps 1–5 or the pick-and-report pattern changes.
 
@@ -291,11 +296,11 @@ The template's own script calls `wr4ppedNormalize()` on the data first, which ex
 
 Do **not** regenerate the HTML/CSS/JS from the prose description below on every run — that description exists to document what's already built into the template files (so a human or a future Claude session editing a template knows what it's supposed to do), not as instructions to re-derive the page from scratch each time. Only fall back to writing a template from this description if a template file is genuinely missing or corrupted; if that happens, save the regenerated result back to the appropriate `references/templates/*.html` path so future runs go back to simple substitution.
 
-**When the user asks to change the dashboard's layout or content** (not just re-run it for a new year), edit the relevant `references/templates/*.html` file directly — all five templates share the same data-binding JS logic and DOM structure (only CSS/copy differ), so a structural change usually needs the same edit applied to every file to keep them in sync. Update the prose description below to match whatever you changed, so it stays accurate documentation.
+**When the user asks to change the dashboard's layout or content** (not just re-run it for a new year), edit the relevant `references/templates/*.html` file directly — all ten templates share the same data-binding JS logic and DOM structure (only CSS/copy differ), so a structural change usually needs the same edit applied to every file to keep them in sync. Update the prose description below to match whatever you changed, so it stays accurate documentation.
 
 ---
 
-What's already built into all five templates (for reference/documentation — see the file-substitution note above). This part — the content, structure, and data-binding — is **identical across all five template files**; only the CSS skin and a handful of copy strings differ, documented separately further below.
+What's already built into all ten templates (for reference/documentation — see the file-substitution note above). This part — the content, structure, and data-binding — is **identical across all ten template files**; only the CSS skin and a handful of copy strings differ, documented separately further below.
 
 - **Content sections**, organized into three tabs (Overview / Contributions / Code) sharing one persistent header (banner + badge row) above them — each piece driven by its field in the Step 5 blob:
   - Header: `login`, `year`, and a theme-specific banner headline (see per-theme section below), plus the badge row (see below) — visible above all three tabs, not duplicated per tab.
@@ -327,11 +332,11 @@ What's already built into all five templates (for reference/documentation — se
 - **Motion**: tasteful only — e.g. typewriter-in on the title, a brief flicker/glitch on load. No continuous looping animation that would be distracting if the tab stays open.
 - **Empty state** (zero contributions): if `totals.contributions` is 0, replace the stat tiles with an in-theme message (see per-theme copy below) rather than showing all-zero tiles or erroring.
 
-All five templates are single self-contained pages: inline CSS/JS, Google Fonts as the only external resource (stylesheets only), phone-width layout (16px gutter, no horizontal scroll), and dark-mode handling. Keep any template edit within those rules.
+All ten templates are single self-contained pages: inline CSS/JS, Google Fonts as the only external resource (stylesheets only), phone-width layout (no horizontal scroll), and no inline event handlers (wr4pped.dev serves them under a nonce CSP). Most are dark; classifieds, upvote and top8 are light on purpose. Keep any template edit within those rules.
 
-Also shared across all five templates: the polyglot badge (`badges.polyglot`) is clickable and opens a modal with an inline SVG pie chart of `languages` (every language as a true proportional slice, color-coded, with a swatch+name+percentage legend) — not a tiered threshold list like the other two badges. There is no separate "Language Scan" tile/section on the Code tab in any theme; the pie modal is the only place the commit-weighted language breakdown appears. If it's easy to fit without crowding the modal, add each language's `netLines` (from `languagesByLines`, matched by name) as a small secondary line per legend entry — net lines *per language* is a breakdown, not a single number, so it belongs here rather than as its own Code tab tile.
+Also shared across all ten templates: the polyglot badge (`badges.polyglot`) is clickable and opens a modal with an inline SVG pie chart of `languages` (every language as a true proportional slice, color-coded, with a swatch+name+percentage legend) — not a tiered threshold list like the other two badges. There is no separate "Language Scan" tile/section on the Code tab in any theme; the pie modal is the only place the commit-weighted language breakdown appears. If it's easy to fit without crowding the modal, add each language's `netLines` (from `languagesByLines`, matched by name) as a small secondary line per legend entry — net lines *per language* is a breakdown, not a single number, so it belongs here rather than as its own Code tab tile.
 
-### Per-theme skin (what differs between the five template files)
+### Per-theme skin (what differs between the ten template files)
 
 **`references/templates/hackers.html`** — green phosphor-on-black, *Hackers* (1995) terminal:
 - Palette: near-black background (`#0a0e0a`/`#060a06`), phosphor green primary (`#00ff41`-family), monospace throughout (`"Share Tech Mono"`, `"VT323"`, system monospace fallback).
@@ -373,6 +378,38 @@ Also shared across all five templates: the polyglot badge (`badges.polyglot`) is
 - Empty state: a plain "No contributions were recorded for this year." — no themed flourish, consistent with the rest of this theme's restraint.
 - Sign-off (Step 9): "Your contribution graph, decoded." — still sentence-case, still understated.
 
+The next five are style homages to recognizable corners of the old web and film. They recreate a look with original CSS only: no real logos, mascots, artwork or copied site assets, and their names are neutral on purpose (they show publicly on wr4pped.dev). Keep it that way when editing them.
+
+**`references/templates/top8.html`** — mid-2000s social-network profile:
+- Palette: dark-blue top bar (`#003399`), light-blue nav, blue box headers (`#6699cc`), interests-table cells (`#b1d0f0` labels, `#d5e8fb` values), orange section bars (`#ffcc99`/`#ff6600`), on a glittery pink-striped "customized" background. Tiny Verdana throughout.
+- Layout: two columns (photo card with the login's initial, a fake music player, a "Contacting" box holding the badges, a details table on the left; an "in your extended network" box and the tab panels on the right). Stat tiles render as rows of a two-column interests table, and the overview adds a **Top 8** of languages (from `languages`) plus the bookends as "Friends Comments".
+- Empty state: a plain profile box, "Check back soon!"
+- Sign-off (Step 9): "Thanks for the add!!"
+
+**`references/templates/classifieds.html`** — bare-bones classified-ads site:
+- Palette: white page, Times, blue/purple underlined links, grey category bars. No shadows, rounded corners or motion.
+- Layout: breadcrumb header (`wr4pped list > login > github > year`), badges as the three category boxes, bracketed text tabs, and every stat tile as one posting line (☆ date, number, linked label). Methodology is the "posting guidelines".
+- Empty state: "no results".
+- Sign-off (Step 9): "posted."
+
+**`references/templates/upvote.html`** — old link-aggregator front page:
+- Palette: white page, pale-blue header (`#cee3f8`/`#5f99cf`), blue link titles, orange-red (`#ff4500`) upvotes. Small Verdana.
+- Layout: grey user bar, header with folder tabs (overview is "hot") and the login's "karma", a stickied self-post banner, a ranked list where each stat tile is a post (number = score between vote arrows, label = title, plus a "submitted by" tagline), bookends as comments, and a sidebar with the badges as user flair.
+- Empty state: "there doesn't seem to be anything here".
+- Sign-off (Step 9): "Upvoted."
+
+**`references/templates/cosmos.html`** — quiet 1997 starfield homepage:
+- Palette: black CSS starfield (plus a slow twinkle layer, off under `prefers-reduced-motion`), white Times text, yellow and red headings, bright underlined links, bevelled grey borders, grooved rules and glossy orb bullets. Calm, no marquees or blinking (that's geocities' job).
+- Banner headline: "The Year In Code". Bookends framed as "transmissions"; the heatmap is a "Star Chart" of round cells. Keep it to the visual web aesthetic only.
+- Empty state: "No Signal Yet".
+- Sign-off (Step 9): "This page is best viewed with any browser."
+
+**`references/templates/grid.html`** — 2010-style neon sci-fi grid:
+- Palette: black with white-cyan light lines (`#5fdcff`/`#e9fdff`), orange (`#ff8a1f`) for removed lines, the current tier and the biggest commit. "Orbitron" (Google Font) for headings and numbers, "Rajdhani" for body text.
+- Chrome: glass panels with HUD corner brackets, a spinning disc in the banner with a light trail along its edge, and a fixed perspective grid floor (all motion off under `prefers-reduced-motion`).
+- Banner headline: "Year on the grid". Empty state: "No signal".
+- Sign-off (Step 9): "End of transmission."
+
 ## Step 8: Save the dashboard locally
 
 Write the filled template from Step 7 to `<this skill's base directory>/output/<login>-<year>.html` — the same gitignored `output/` directory Step 5 writes the data blob to, never a relative `output/` under the current working directory — overwriting any earlier file for the same login and year. This file is the local copy of the dashboard: the user opens it in a browser.
@@ -381,7 +418,7 @@ Don't publish it anywhere else. In particular, don't create a Claude artifact (n
 
 ## Step 9: Report back
 
-Give the user the absolute path to the local HTML file (as a `file://` URL they can open) with a short sign-off in the chosen theme's voice (see the per-theme skin notes above — e.g. "4CC355 G24NT3D. STATS DECRYPTED. SESSION TERMINATED." for Hackers, "GAME OVER" for Arcade, "Here's to next year." for NYE, "★ THANKS FOR STOPPING BY ★" for Geocities, "Your contribution graph, decoded." for GitHub), and mention which theme was randomly picked so the user knows why the dashboard looks the way it does. Keep it brief — one or two lines, not a recap of every stat already on the dashboard.
+Give the user the absolute path to the local HTML file (as a `file://` URL they can open) with a short sign-off in the chosen theme's voice (see the per-theme skin notes above — e.g. "4CC355 G24NT3D. STATS DECRYPTED. SESSION TERMINATED." for Hackers, "GAME OVER" for Arcade, "Here's to next year." for NYE, "★ THANKS FOR STOPPING BY ★" for Geocities, "Your contribution graph, decoded." for GitHub, "End of transmission." for Grid), and mention which theme was randomly picked so the user knows why the dashboard looks the way it does. Keep it brief — one or two lines, not a recap of every stat already on the dashboard.
 
 ## Step 10: Publish to wr4pped.dev
 

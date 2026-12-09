@@ -6,7 +6,7 @@ A Claude Code plugin collecting skills that turn a year of activity into a share
 
 ## Skills
 
-- **[`github`](skills/github/)** — your GitHub year in review: commits, lines changed, PRs, reviews, languages, streaks, and more, rendered in one of five random themes. Invoke as `/wr4pped:github`.
+- **[`github`](skills/github/)** — your GitHub year in review: commits, lines changed, PRs, reviews, languages, streaks, and more, rendered in one of ten random themes. Invoke as `/wr4pped:github`.
 - **[`publish`](skills/publish/)** — publish a dashboard's data (a kind, such as `github`, and a year) to [wr4pped.dev](https://wr4pped.dev) as a shareable `wr4pped.dev/w/<id>` link, without leaving Claude Code. `github` runs it automatically when it finishes: `gh` proves your GitHub identity with a temporary secret gist (deleted straight away) and the data goes directly to wr4pped.dev. Needs the [GitHub CLI](https://cli.github.com/) logged in with the `gist` scope. Invoke as `/wr4pped:publish`.
 
 ## Usage
