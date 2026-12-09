@@ -15,9 +15,9 @@ The `wr4pped.dev` endpoints are described in `references/api.md`.
 
 ## Step 1: Parse the invocation
 
-Extract the optional `[kind]` and `[year]` from the arguments, in either order: a four-digit token is the year, and any other token is the kind (lowercase it).
+Extract the optional `[kind]` and `[year]` from the arguments, in either order: a four-digit token is the year, a request to publish again (see below; "republish", "publish anyway", "force") is not a kind, and any other single word is the kind (lowercase it).
 
-- **Kind**: defaults to `github`. It must be lowercase letters, digits and hyphens only (it becomes a path segment). A kind is supported when its data skill is installed next to this one, at `<this skill's base directory>/../<kind>/SKILL.md`, and isn't `publish` itself. If the user names a kind with no such skill, tell them which kinds are available (the sibling skill directories other than `publish`; today just `github`) and stop.
+- **Kind**: defaults to `github`. It must be lowercase letters, digits and hyphens only (it becomes a path segment). A kind is supported only when it isn't `publish` itself and its wr4pped data skill is installed next to this one: `<this skill's base directory>/../<kind>/SKILL.md` exists, its front matter has `name: <kind>`, and its `description` mentions `/wr4pped:<kind>`. That last check matters because with `npx skills` every installed skill (wr4pped or not) is a sibling directory, and an unrelated skill must never be treated as a kind or run by Step 3. Check this for the default `github` too, not only a kind the user named. If the kind isn't supported, tell the user which kinds are available (the sibling directories that pass the same check; today just `github`), and stop. If the missing kind is `github`, add that installing it (`npx skills add DrewAPicture/wr4pped --skill github`, or the whole plugin) fixes this.
 - **Year**: if omitted, default to the **most recently completed calendar year**, the same convention as the data skills. Compute this from today's date.
 
 Also note whether the user asked to publish again even if nothing changed ("republish", "publish anyway", "force"); Step 4 uses it.
@@ -62,7 +62,7 @@ The expected file is `<this skill's base directory>/../<kind>/output/<login>-<ye
   ```
 
   The kind (`github` when the blob has none) must be the requested kind, the login must equal Step 2's `login` ignoring case, and the year must be the requested year. If any differs (or `jq` can't read the file), tell the user what the file holds versus what was expected, suggest re-running the data skill and choosing **refresh**, and stop. Step 5's script repeats this check before it makes any network call.
-- **If it does not exist**: tell the user ("No `<kind>` data found for `<year>` yet — running `/wr4pped:<kind> <year>` first…") and run the data skill's full flow before continuing, telling it that this skill started it, so it skips its own publish step (this skill publishes once it's done). (Step 1 already stopped if the data skill isn't installed.) After it completes, re-resolve the path and repeat this step's checks. If it's still missing or still in the old format (the nested run hit a hard error), stop and report that error — don't go on to publish missing data.
+- **If it does not exist**: tell the user ("No `<kind>` data found for `<year>` yet — running `/wr4pped:<kind> <year>` first…") and run the data skill's full flow before continuing, telling it that this skill started it, so it skips its own publish step (this skill publishes once it's done). (Step 1 already stopped if the data skill isn't installed or isn't a wr4pped data skill.) After it completes, re-resolve the path and repeat this step's checks. If it's still missing or still in the old format (the nested run hit a hard error), stop and report that error — don't go on to publish missing data.
 
 ## Step 4: Skip if nothing has changed since the last successful publish
 
