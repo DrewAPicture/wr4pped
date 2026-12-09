@@ -1,11 +1,11 @@
 ---
 name: github
-description: Generate a Spotify-Wrapped-style dark-mode dashboard (randomly themed as a Hackers 1995 terminal, a neon arcade cabinet, a New Year's Eve celebration, a garish 90s Geocities homepage, or GitHub's own native dark-mode UI) of the logged-in GitHub user's own yearly activity — commits, lines added/removed, PRs, reviews, issues, top languages, top repos, streaks, and other highlights — published as a Claude Artifact. Use when the user asks for a "GitHub wrapped", a yearly GitHub recap/stats dashboard, "my GitHub year in review", or runs /wr4pped:github [year].
+description: Generate a Spotify-Wrapped-style dark-mode dashboard (randomly themed as a Hackers 1995 terminal, a neon arcade cabinet, a New Year's Eve celebration, a garish 90s Geocities homepage, or GitHub's own native dark-mode UI) of the logged-in GitHub user's own yearly activity — commits, lines added/removed, PRs, reviews, issues, top languages, top repos, streaks, and other highlights — published as a Claude Artifact and then to wr4pped.dev as a shareable link. Use when the user asks for a "GitHub wrapped", a yearly GitHub recap/stats dashboard, "my GitHub year in review", or runs /wr4pped:github [year].
 user-invocable: true
 argument-hint: "[year]"
 ---
 
-Generate a "GitHub Wrapped" dashboard: a Spotify-Wrapped-style recap of the currently-authenticated GitHub user's activity for one year, in a theme **randomly picked by the skill** (Step 5a, not chosen by the user) from five options — the hacking-terminal look of *Hackers* (1995), a neon pixel-art arcade cabinet, a gold-and-champagne New Year's Eve celebration with confetti, an intentionally-garish 90s Geocities homepage pastiche, or GitHub's own real dark-mode UI — published as a Claude Artifact.
+Generate a "GitHub Wrapped" dashboard: a Spotify-Wrapped-style recap of the currently-authenticated GitHub user's activity for one year, in a theme **randomly picked by the skill** (Step 5a, not chosen by the user) from five options — the hacking-terminal look of *Hackers* (1995), a neon pixel-art arcade cabinet, a gold-and-champagne New Year's Eve celebration with confetti, an intentionally-garish 90s Geocities homepage pastiche, or GitHub's own real dark-mode UI — published as a Claude Artifact, then published to `wr4pped.dev` as a shareable link (Step 10).
 
 This skill is **self-only by design**: it always reports on the `gh`-authenticated account, never an arbitrary username. That's what makes it possible to get real private-repo numbers instead of GitHub's public-profile-safe (and heavily masked) contribution stats — see Step 3.
 
@@ -386,3 +386,15 @@ Publish the HTML with the `Artifact` tool (`action: publish`), with an `icon` fi
 ## Step 9: Report back
 
 Give the user the artifact link with a short sign-off in the chosen theme's voice (see the per-theme skin notes above — e.g. "4CC355 G24NT3D. STATS DECRYPTED. SESSION TERMINATED." for Hackers, "GAME OVER" for Arcade, "Here's to next year." for NYE, "★ THANKS FOR STOPPING BY ★" for Geocities, "Your contribution graph, decoded." for GitHub), and mention which theme was randomly picked so the user knows why the dashboard looks the way it does. Keep it brief — one or two lines, not a recap of every stat already on the dashboard.
+
+## Step 10: Publish to wr4pped.dev
+
+Once the local dashboard is done (Step 9 reported), go straight on to publishing it as a shareable `wr4pped.dev` link: tell the user in one line ("Publishing to wr4pped.dev…") and run the `publish` skill's full flow with kind `github` and this run's year, as if invoked as `/wr4pped:publish github <year>`. Don't ask first. The `publish` skill handles identity, skips the upload when this year's data hasn't changed since its last publish, and reports the link itself, so don't add a second sign-off.
+
+Skip this step when:
+
+- **The `publish` skill started this run** (its Step 3 runs this skill when data is missing). It publishes once this run finishes, so publishing here would do it twice.
+- **The user asked to keep it local** in the invocation or during the run (for example "don't publish", "local only", "just the artifact"). Mention in one line that they can publish later with `/wr4pped:publish github <year>`.
+- **The `publish` skill isn't installed next to this one** (no `<this skill's base directory>/../publish/SKILL.md`, e.g. only `github` was installed with `npx skills add ... --skill github`). Mention in one line that installing it (`npx skills add DrewAPicture/wr4pped --skill publish`, or the whole plugin) gives a shareable `wr4pped.dev` link.
+
+A failed publish doesn't undo anything above: the artifact and the cached data blob stay as they are, and the user can retry with `/wr4pped:publish github <year>`.

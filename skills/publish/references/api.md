@@ -78,24 +78,24 @@ Request body (route body limit about 1 MB):
 { "publishCode": "c0de…", "blob": { "kind": "github", "login": "octocat", "year": 2026, "…": "…" } }
 ```
 
-`blob` is the `github` skill's output JSON, unchanged. The skill builds this body with `jq --slurpfile` and sends it to `curl` on stdin (`--data-binary @-`), so the blob never goes on a command line.
+`blob` is the data skill's output JSON, unchanged. Only kind `github` can be published so far. The skill builds this body with `jq --slurpfile` and sends it to `curl` on stdin (`--data-binary @-`), so the blob never goes on a command line.
 
 Response `200`:
 ```json
-{ "url": "https://wr4pped.dev/OctoCat/gh/2026", "importedAt": "2026-12-08T18:00:00Z", "updated": false }
+{ "url": "https://wr4pped.dev/w/k7m3pq9x", "importedAt": "2026-12-08T18:00:00Z", "updated": false }
 ```
 
-- `url` — the shareable page, `/<login>/gh/<year>` with GitHub's casing of the login. Absolute when the server has its public base URL configured; otherwise a bare path, which the skill prefixes with `https://wr4pped.dev`.
+- `url` — the shareable page, `/w/<id>`, where `<id>` is 8 random characters (from `23456789bcdfghjkmnpqrstvwxyz`) assigned on the first publish and kept on every republish of the same kind and year. It never contains the login. Absolute when the server has its public base URL configured; otherwise a bare path, which the skill prefixes with `https://wr4pped.dev`.
 - `updated` — `true` when this replaced an earlier publish for the same account and year.
 
-The publish is an upsert keyed by the GitHub account (numeric id) and year, so re-publishing replaces the same page. The code is consumed only on success, but still expires after 5 minutes.
+The publish is an upsert keyed by the kind, the GitHub account (numeric id) and the year, so re-publishing replaces the same page at the same URL. The code is consumed only on success, but still expires after 5 minutes.
 
 Errors:
 - `401 invalid_publish_code` — the code is unknown, expired or already used. Start over from a new challenge.
-- `403 owner_mismatch` — `blob.login` isn't the verified gist owner's login (compared case-insensitively): `gh` is logged in as another account, or the blob is stale (e.g. from before a GitHub rename). Regenerate the blob with the `github` skill (choose refresh).
-- `422 invalid_schema` — the blob (or the `blob` field) is missing, isn't a valid wr4pped data blob, or its `kind` isn't `github`. Regenerate it with the `github` skill (choose refresh).
+- `403 owner_mismatch` — `blob.login` isn't the verified gist owner's login (compared case-insensitively): `gh` is logged in as another account, or the blob is stale (e.g. from before a GitHub rename). Regenerate the blob with its data skill (choose refresh).
+- `422 invalid_schema` — the blob (or the `blob` field) is missing, isn't a valid wr4pped data blob, or its `kind` isn't `github`. Regenerate it with its data skill (choose refresh).
 - `413 payload_too_large` — the request body is over the 1 MB limit.
-- `409 conflict` — a concurrent publish for the same account and year; retry (the skill retries once with the same code).
+- `409 conflict` — a concurrent publish for the same account, kind and year; retry (the skill retries once with the same code).
 - `429 rate_limited`, `500 internal_error`.
 
 ## 5. Cleanup (client side)
@@ -116,7 +116,7 @@ Query param: `limit` (default 20, max 50).
 
 Response `200`:
 ```json
-{ "wraps": [ { "login": "octocat", "year": 2026, "url": "https://wr4pped.dev/octocat/gh/2026", "importedAt": "2026-12-07T18:00:00Z" } ] }
+{ "wraps": [ { "kind": "github", "login": "octocat", "year": 2026, "url": "https://wr4pped.dev/w/k7m3pq9x", "importedAt": "2026-12-07T18:00:00Z" } ] }
 ```
 
 Errors: `500 internal_error`.
