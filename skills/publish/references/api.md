@@ -93,7 +93,7 @@ The publish is an upsert keyed by the kind, the GitHub account (numeric id) and 
 Errors:
 - `401 invalid_publish_code` — the code is unknown, expired or already used. Start over from a new challenge.
 - `403 owner_mismatch` — `blob.login` isn't the verified gist owner's login (compared case-insensitively): `gh` is logged in as another account, or the blob is stale (e.g. from before a GitHub rename). Regenerate the blob with its data skill (choose refresh).
-- `422 invalid_schema` — the blob (or the `blob` field) is missing, isn't a valid wr4pped data blob, or its `kind` isn't `github`. Regenerate it with its data skill (choose refresh).
+- `422 invalid_schema` — the blob (or the `blob` field) is missing, isn't a valid wr4pped data blob, or its `kind` isn't `github`. For an invalid blob, regenerate it with its data skill (choose refresh); for an unsupported kind, the message says so (`Kind "<kind>" can't be published via /api/wraps.`) and regenerating won't help.
 - `413 payload_too_large` — the request body is over the 1 MB limit.
 - `409 conflict` — a concurrent publish for the same account, kind and year; retry (the skill retries once with the same code).
 - `429 rate_limited`, `500 internal_error`.
