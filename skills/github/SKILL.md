@@ -270,7 +270,7 @@ This skill ships ten complete, pre-built themes as literal template files in `re
 - `references/templates/arcade.html` — neon pixel-art arcade-cabinet look.
 - `references/templates/nye.html` — New Year's Eve gold/champagne celebration look, with confetti bursts on tab taps and modal closes.
 - `references/templates/geocities.html` — intentionally-garish late-90s personal-homepage pastiche (marquee, mismatched borders, mouse-trail sparkles, blinking text).
-- `references/templates/github.html` — GitHub's own real dark-mode UI, lifted directly from its actual color tokens and contribution-graph scale. Calm and native-feeling by design — no glow/scanlines/confetti/motion theatrics like the other four.
+- `references/templates/github.html` — GitHub's own real dark-mode UI, lifted directly from its actual color tokens and contribution-graph scale. Calm and native-feeling by design — no glow/scanlines/confetti/motion theatrics like the showier themes.
 - `references/templates/top8.html` — mid-2000s social-network profile: blue top bar, two-column profile with a "Contacting" box, blue interests tables, and a Top 8 of languages.
 - `references/templates/classifieds.html` — bare-bones classified-ads site: white page, default serif type, blue links, every stat listed as a posting.
 - `references/templates/upvote.html` — old link-aggregator front page: folder tabs, a ranked list of stat "posts" with vote arrows, and a sidebar.
@@ -372,7 +372,7 @@ Also shared across all ten templates: the polyglot badge (`badges.polyglot`) is 
 **`references/templates/github.html`** — GitHub's own real dark-mode UI:
 - Palette: GitHub's actual dark-theme tokens (`#0d1117` background, `#161b22` panels, `#30363d` borders, `#58a6ff` accent blue, `#3fb950` success green, `#f85149` danger red, `#d29922` attention amber) and GitHub's real 5-step contribution-graph green scale for the heatmap, not an invented palette.
 - Typography: system UI font stack (`-apple-system`/Segoe UI/Helvetica) for body text, "JetBrains Mono" (Google Font) for stat numbers — matches how GitHub's own UI actually mixes fonts.
-- Chrome: rounded 8-10px corners, subtle 1px borders, GitHub-style status pill, underline-style tab nav. **Deliberately calm** — no glow, scanlines, shadows-as-theatrics, or confetti. This is the one theme that should look boringly native, as a contrast to the other four's stylization; resist the urge to add visual flair here even if it feels sparse next to the others.
+- Chrome: rounded 8-10px corners, subtle 1px borders, GitHub-style status pill, underline-style tab nav. **Deliberately calm** — no glow, scanlines, shadows-as-theatrics, or confetti. This is the one theme that should look boringly native, as a contrast to the other themes' stylization; resist the urge to add visual flair here even if it feels sparse next to the others.
 - Banner headline: "Your year in review." Sentence-case copy throughout (not the all-caps/leetspeak/pixel-font voice of the other themes) — section headers read "Headline numbers," "Contribution graph," etc.
 - Biggest-commit callout framed plainly as "Largest commit" with an amber left-border accent, no alarm language.
 - Empty state: a plain "No contributions were recorded for this year." — no themed flourish, consistent with the rest of this theme's restraint.
