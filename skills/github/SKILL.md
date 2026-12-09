@@ -375,7 +375,7 @@ Also shared across all five templates: the polyglot badge (`badges.polyglot`) is
 
 ## Step 8: Save the dashboard locally
 
-Write the filled template from Step 7 to `output/<login>-<year>.html`, next to the data blob (`output/` is gitignored, so it's never committed), overwriting any earlier file for the same login and year. This file is the local copy of the dashboard: the user opens it in a browser.
+Write the filled template from Step 7 to `<this skill's base directory>/output/<login>-<year>.html` — the same gitignored `output/` directory Step 5 writes the data blob to, never a relative `output/` under the current working directory — overwriting any earlier file for the same login and year. This file is the local copy of the dashboard: the user opens it in a browser.
 
 Don't publish it anywhere else. In particular, don't create a Claude artifact (no `Artifact` tool, no artifact or page-publishing connector), even if one is available in this session: the shareable copy is the `wr4pped.dev` link from Step 10, and nothing else should put the dashboard online.
 
