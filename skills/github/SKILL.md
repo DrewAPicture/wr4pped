@@ -278,14 +278,14 @@ All five are fully built, tested HTML files that read from the exact same data b
 
 If a new theme is added later, add its filename to this random pool; nothing about Steps 1–5 or the pick-and-report pattern changes.
 
-## Step 6: Load design skills
+## Step 6: Load the design skill
 
 Before touching the template file in Step 7:
 - Load the `dataviz` skill — the existing templates already apply its chart-design method to the contribution heatmap and the split-bar visualizations; load this skill before making any *new* chart/visualization addition to a template, not for every run.
 
 ## Step 7: Fill the chosen template with the data blob
 
-This step is **file substitution, not generation**: take the template file for the theme chosen in Step 5a (one of `references/templates/*.html`), read it, and replace its `__DATA__` placeholder (inside the `<script type="application/json" id="wrapped-data">` tag) with the full JSON content of Step 5's `output/<login>-<year>.json` file — minified or not, doesn't matter, just valid JSON. Nothing else in the template changes. Write the result to a working file and hand it to Step 8.
+This step is **file substitution, not generation**: take the template file for the theme chosen in Step 5a (one of `references/templates/*.html`), read it, and replace its `__DATA__` placeholder (inside the `<script type="application/json" id="wrapped-data">` tag) with the full JSON content of Step 5's `output/<login>-<year>.json` file — minified or not, doesn't matter, just valid JSON. Nothing else in the template changes. Keep the result in memory and hand it to Step 8, which writes the only copy (don't write a separate working file).
 
 The template's own script calls `wr4ppedNormalize()` on the data first, which expands the blob into the field names the prose below uses (`firstCommit.date`, `streaks.longest.startDate`, `weekdayDistribution`, `methodologyNotes`, badge labels like `"NIGHT OWL"` and so on). So the descriptions below refer to that expanded shape, not to the blob as written in Step 5.
 
@@ -381,7 +381,7 @@ Don't publish it anywhere else. In particular, don't create a Claude artifact (n
 
 ## Step 9: Report back
 
-Give the user the path to the local HTML file with a short sign-off in the chosen theme's voice (see the per-theme skin notes above — e.g. "4CC355 G24NT3D. STATS DECRYPTED. SESSION TERMINATED." for Hackers, "GAME OVER" for Arcade, "Here's to next year." for NYE, "★ THANKS FOR STOPPING BY ★" for Geocities, "Your contribution graph, decoded." for GitHub), and mention which theme was randomly picked so the user knows why the dashboard looks the way it does. Keep it brief — one or two lines, not a recap of every stat already on the dashboard.
+Give the user the absolute path to the local HTML file (as a `file://` URL they can open) with a short sign-off in the chosen theme's voice (see the per-theme skin notes above — e.g. "4CC355 G24NT3D. STATS DECRYPTED. SESSION TERMINATED." for Hackers, "GAME OVER" for Arcade, "Here's to next year." for NYE, "★ THANKS FOR STOPPING BY ★" for Geocities, "Your contribution graph, decoded." for GitHub), and mention which theme was randomly picked so the user knows why the dashboard looks the way it does. Keep it brief — one or two lines, not a recap of every stat already on the dashboard.
 
 ## Step 10: Publish to wr4pped.dev
 
