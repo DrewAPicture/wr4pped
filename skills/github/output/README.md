@@ -1,6 +1,6 @@
 # output/
 
-This directory holds the data this skill generates each time it runs: one `<login>-<year>.json` file per GitHub user/year, built from real GitHub activity.
+This directory holds the data this skill generates each time it runs: one `<login>-<year>.json` data file per GitHub user/year, built from real GitHub activity, plus the `<login>-<year>.html` dashboard rendered from it.
 
 These files are:
 - **Not checked in.** They're generated locally per run and contain real (if aggregated/anonymized of repo names) activity data for whoever ran the skill. See `.gitignore`.

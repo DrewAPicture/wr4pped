@@ -1,11 +1,11 @@
 ---
 name: github
-description: Generate a Spotify-Wrapped-style dark-mode dashboard (randomly themed as a Hackers 1995 terminal, a neon arcade cabinet, a New Year's Eve celebration, a garish 90s Geocities homepage, or GitHub's own native dark-mode UI) of the logged-in GitHub user's own yearly activity — commits, lines added/removed, PRs, reviews, issues, top languages, top repos, streaks, and other highlights — published as a Claude Artifact and then to wr4pped.dev as a shareable link. Use when the user asks for a "GitHub wrapped", a yearly GitHub recap/stats dashboard, "my GitHub year in review", or runs /wr4pped:github [year].
+description: Generate a Spotify-Wrapped-style dark-mode dashboard (randomly themed as a Hackers 1995 terminal, a neon arcade cabinet, a New Year's Eve celebration, a garish 90s Geocities homepage, or GitHub's own native dark-mode UI) of the logged-in GitHub user's own yearly activity — commits, lines added/removed, PRs, reviews, issues, top languages, top repos, streaks, and other highlights — saved as a local HTML file and published to wr4pped.dev as a shareable link. Use when the user asks for a "GitHub wrapped", a yearly GitHub recap/stats dashboard, "my GitHub year in review", or runs /wr4pped:github [year].
 user-invocable: true
 argument-hint: "[year]"
 ---
 
-Generate a "GitHub Wrapped" dashboard: a Spotify-Wrapped-style recap of the currently-authenticated GitHub user's activity for one year, in a theme **randomly picked by the skill** (Step 5a, not chosen by the user) from five options — the hacking-terminal look of *Hackers* (1995), a neon pixel-art arcade cabinet, a gold-and-champagne New Year's Eve celebration with confetti, an intentionally-garish 90s Geocities homepage pastiche, or GitHub's own real dark-mode UI — published as a Claude Artifact, then published to `wr4pped.dev` as a shareable link (Step 10).
+Generate a "GitHub Wrapped" dashboard: a Spotify-Wrapped-style recap of the currently-authenticated GitHub user's activity for one year, in a theme **randomly picked by the skill** (Step 5a, not chosen by the user) from five options — the hacking-terminal look of *Hackers* (1995), a neon pixel-art arcade cabinet, a gold-and-champagne New Year's Eve celebration with confetti, an intentionally-garish 90s Geocities homepage pastiche, or GitHub's own real dark-mode UI — saved as a local HTML file (Step 8), then published to `wr4pped.dev` as a shareable link (Step 10).
 
 This skill is **self-only by design**: it always reports on the `gh`-authenticated account, never an arbitrary username. That's what makes it possible to get real private-repo numbers instead of GitHub's public-profile-safe (and heavily masked) contribution stats — see Step 3.
 
@@ -278,15 +278,14 @@ All five are fully built, tested HTML files that read from the exact same data b
 
 If a new theme is added later, add its filename to this random pool; nothing about Steps 1–5 or the pick-and-report pattern changes.
 
-## Step 6: Load design skills
+## Step 6: Load the design skill
 
 Before touching the template file in Step 7:
-1. Load the `dataviz` skill — the two existing templates already apply its chart-design method to the contribution heatmap and the split-bar visualizations; load this skill before making any *new* chart/visualization addition to a template, not for every run.
-2. Load the `artifact-design` skill — required before publishing any artifact HTML, for the page contract (title, dark-mode handling, phone-width layout, size limits). The existing templates already comply; load this skill again if you're editing a template's layout or adding content that could affect that compliance.
+- Load the `dataviz` skill — the existing templates already apply its chart-design method to the contribution heatmap and the split-bar visualizations; load this skill before making any *new* chart/visualization addition to a template, not for every run.
 
 ## Step 7: Fill the chosen template with the data blob
 
-This step is **file substitution, not generation**: take the template file for the theme chosen in Step 5a (one of `references/templates/*.html`), read it, and replace its `__DATA__` placeholder (inside the `<script type="application/json" id="wrapped-data">` tag) with the full JSON content of Step 5's `output/<login>-<year>.json` file — minified or not, doesn't matter, just valid JSON. Nothing else in the template changes. Write the result to a working file and hand it to Step 8.
+This step is **file substitution, not generation**: take the template file for the theme chosen in Step 5a (one of `references/templates/*.html`), read it, and replace its `__DATA__` placeholder (inside the `<script type="application/json" id="wrapped-data">` tag) with the full JSON content of Step 5's `output/<login>-<year>.json` file — minified or not, doesn't matter, just valid JSON. Nothing else in the template changes. Write the result straight to Step 8's path, not to a separate working file, so the only copy is the one Step 8 keeps.
 
 The template's own script calls `wr4ppedNormalize()` on the data first, which expands the blob into the field names the prose below uses (`firstCommit.date`, `streaks.longest.startDate`, `weekdayDistribution`, `methodologyNotes`, badge labels like `"NIGHT OWL"` and so on). So the descriptions below refer to that expanded shape, not to the blob as written in Step 5.
 
@@ -302,7 +301,7 @@ What's already built into all five templates (for reference/documentation — se
   - Header: `login`, `year`, and a theme-specific banner headline (see per-theme section below), plus the badge row (see below) — visible above all three tabs, not duplicated per tab.
   - **Badge row**, from `badges` — render as actual badge chips/icons, not plain text tiles, since these are meant to read as a flex, not a metric. Make each badge clickable/tappable: it opens a small modal listing every tier for that badge (name + threshold range), with the user's current tier visually marked (e.g. "◀ YOU") — this is what makes an opaque label like "WEEKEND OPSEC" legible without cluttering the badge itself with numbers.
     - `workLifeBalance.id` — **not gated**, on a work profile or otherwise. Unlike streaks, weekend ratio isn't structurally forced by a M–F schedule — someone on a work profile can still genuinely never touch code on weekends, or always be in there Saturday grinding, and that variation is exactly what this badge is meant to surface. Always render: `"WLB WARRIOR"` (0–5%) / `"WEEKEND OPSEC"` (5–10%) / `"SIDE QUEST GRINDER"` (10–20%) / `"GLUTTON FOR PUNISHMENT"` (20%+).
-    - `schedule.id` — not gated (what hour of day someone commits isn't a weekly-schedule artifact the same way), each paired with its glyph (emoji, inline SVG, or theme-appropriate icon art):
+    - `schedule.id` — not gated (what hour of day someone commits isn't a weekly-schedule signal the same way), each paired with its glyph (emoji, inline SVG, or theme-appropriate icon art):
       - `"NIGHT OWL"` → owl glyph 🦉 (22:00–04:00 local)
       - `"EARLY BIRD"` → bird glyph 🐦 (05:00–09:00 local)
       - `"DAY BEE"` → bee glyph 🐝 (everything else)
@@ -328,7 +327,7 @@ What's already built into all five templates (for reference/documentation — se
 - **Motion**: tasteful only — e.g. typewriter-in on the title, a brief flicker/glitch on load. No continuous looping animation that would be distracting if the tab stays open.
 - **Empty state** (zero contributions): if `totals.contributions` is 0, replace the stat tiles with an in-theme message (see per-theme copy below) rather than showing all-zero tiles or erroring.
 
-All five templates follow `artifact-design`'s rules for inline CSS/JS, allowed external resources (Google Fonts only for stylesheets), phone-width layout (16px gutter, no horizontal scroll), and dark-mode handling.
+All five templates are single self-contained pages: inline CSS/JS, Google Fonts as the only external resource (stylesheets only), phone-width layout (16px gutter, no horizontal scroll), and dark-mode handling. Keep any template edit within those rules.
 
 Also shared across all five templates: the polyglot badge (`badges.polyglot`) is clickable and opens a modal with an inline SVG pie chart of `languages` (every language as a true proportional slice, color-coded, with a swatch+name+percentage legend) — not a tiered threshold list like the other two badges. There is no separate "Language Scan" tile/section on the Code tab in any theme; the pie modal is the only place the commit-weighted language breakdown appears. If it's easy to fit without crowding the modal, add each language's `netLines` (from `languagesByLines`, matched by name) as a small secondary line per legend entry — net lines *per language* is a breakdown, not a single number, so it belongs here rather than as its own Code tab tile.
 
@@ -341,7 +340,6 @@ Also shared across all five templates: the polyglot badge (`badges.polyglot`) is
 - Biggest-commit callout framed as `WARNING: LARGE PAYLOAD DETECTED`.
 - Empty state: `NO SIGNAL DETECTED — THE TERMINAL IS QUIET THIS YEAR`.
 - Sign-off (Step 9): "4CC355 G24NT3D. STATS DECRYPTED. SESSION TERMINATED."
-- Icon (Step 8): `terminal` or `lock`.
 
 **`references/templates/arcade.html`** — neon pixel-art arcade cabinet:
 - Palette: deep navy/purple background, neon pink/cyan/yellow accents.
@@ -351,7 +349,6 @@ Also shared across all five templates: the polyglot badge (`badges.polyglot`) is
 - Biggest-commit callout framed as `!! BOSS COMMIT !!`.
 - Empty state: an arcade-appropriate "no coins yet" / zero-score framing consistent with the above.
 - Sign-off (Step 9): "GAME OVER" framing, consistent with the "HIGH SCORE!" banner.
-- Icon (Step 8): `gamepad` or `joystick`.
 
 **`references/templates/nye.html`** — gold/champagne New Year's Eve celebration:
 - Palette: deep navy-to-black gradient background, gold/champagne/silver/rose accents, elegant serif display type ("Playfair Display") for numbers/headings.
@@ -359,7 +356,6 @@ Also shared across all five templates: the polyglot badge (`badges.polyglot`) is
 - Banner headline: "HAPPY NEW YEAR!" Bookends framed as "FIRST TOAST" / "LAST TOAST". Biggest-commit callout framed as "✨ THE BIG ONE ✨".
 - Empty state: a quiet "here's to a brighter one ahead" framing, no confetti (there's nothing to celebrate).
 - Sign-off (Step 9): "Here's to next year." framing.
-- Icon (Step 8): `sparkles` or `party-popper` (or closest available icon word).
 
 **`references/templates/geocities.html`** — intentionally-garish late-90s personal homepage:
 - Palette: navy tiled/striped background (CSS `repeating-linear-gradient`, not an image), clashing fonts (Comic Sans body, Times New Roman headings/dates, Courier New for "technical" numbers).
@@ -367,7 +363,6 @@ Also shared across all five templates: the polyglot badge (`badges.polyglot`) is
 - Chrome: deliberately **inconsistent** borders — tiles cycle through 5 different border treatments (ridge/dotted/double/groove/none+box-shadow) via `:nth-of-type`, badges each get a different border style — this randomness is the point, don't make it consistent.
 - Marquee scrolling banner text, a CSS-faked "UNDER CONSTRUCTION" banner with a bouncing 🚧, a deterministic (not random-per-reload) "hit counter" derived from the real stats, a webring-style footer, and a mouse-trail sparkle-emoji cursor effect (desktop/mouse only, skips touch, respects `prefers-reduced-motion`).
 - Sign-off (Step 9): "★ THANKS FOR STOPPING BY ★" / webring framing.
-- Icon (Step 8): `globe` or `web`.
 
 **`references/templates/github.html`** — GitHub's own real dark-mode UI:
 - Palette: GitHub's actual dark-theme tokens (`#0d1117` background, `#161b22` panels, `#30363d` borders, `#58a6ff` accent blue, `#3fb950` success green, `#f85149` danger red, `#d29922` attention amber) and GitHub's real 5-step contribution-graph green scale for the heatmap, not an invented palette.
@@ -377,15 +372,16 @@ Also shared across all five templates: the polyglot badge (`badges.polyglot`) is
 - Biggest-commit callout framed plainly as "Largest commit" with an amber left-border accent, no alarm language.
 - Empty state: a plain "No contributions were recorded for this year." — no themed flourish, consistent with the rest of this theme's restraint.
 - Sign-off (Step 9): "Your contribution graph, decoded." — still sentence-case, still understated.
-- Icon (Step 8): `github` if available, otherwise `code` or `activity`.
 
-## Step 8: Publish
+## Step 8: Save the dashboard locally
 
-Publish the HTML with the `Artifact` tool (`action: publish`), with an `icon` fitting the randomly-chosen theme (see the per-theme skin notes above for each theme's suggested icon) and a one-line `description` naming the user and year.
+Write the filled template from Step 7 to `<this skill's base directory>/output/<login>-<year>.html` — the same gitignored `output/` directory Step 5 writes the data blob to, never a relative `output/` under the current working directory — overwriting any earlier file for the same login and year. This file is the local copy of the dashboard: the user opens it in a browser.
+
+Don't publish it anywhere else. In particular, don't create a Claude artifact (no `Artifact` tool, no artifact or page-publishing connector), even if one is available in this session: the shareable copy is the `wr4pped.dev` link from Step 10, and nothing else should put the dashboard online.
 
 ## Step 9: Report back
 
-Give the user the artifact link with a short sign-off in the chosen theme's voice (see the per-theme skin notes above — e.g. "4CC355 G24NT3D. STATS DECRYPTED. SESSION TERMINATED." for Hackers, "GAME OVER" for Arcade, "Here's to next year." for NYE, "★ THANKS FOR STOPPING BY ★" for Geocities, "Your contribution graph, decoded." for GitHub), and mention which theme was randomly picked so the user knows why the dashboard looks the way it does. Keep it brief — one or two lines, not a recap of every stat already on the dashboard.
+Give the user the absolute path to the local HTML file (as a `file://` URL they can open) with a short sign-off in the chosen theme's voice (see the per-theme skin notes above — e.g. "4CC355 G24NT3D. STATS DECRYPTED. SESSION TERMINATED." for Hackers, "GAME OVER" for Arcade, "Here's to next year." for NYE, "★ THANKS FOR STOPPING BY ★" for Geocities, "Your contribution graph, decoded." for GitHub), and mention which theme was randomly picked so the user knows why the dashboard looks the way it does. Keep it brief — one or two lines, not a recap of every stat already on the dashboard.
 
 ## Step 10: Publish to wr4pped.dev
 
@@ -394,7 +390,7 @@ Once the local dashboard is done (Step 9 reported), go straight on to publishing
 Skip this step when:
 
 - **The `publish` skill started this run** (its Step 3 runs this skill when data is missing). It publishes once this run finishes, so publishing here would do it twice.
-- **The user asked to keep it local** in the invocation or during the run (for example "don't publish", "local only", "just the artifact"). Mention in one line that they can publish later with `/wr4pped:publish github <year>`.
+- **The user asked to keep it local** in the invocation or during the run (for example "don't publish", "local only", "just the local file"). Mention in one line that they can publish later with `/wr4pped:publish github <year>`.
 - **The `publish` skill isn't installed next to this one**: there's no `<this skill's base directory>/../publish/SKILL.md` (e.g. only `github` was installed with `npx skills add ... --skill github`), or there is one but it isn't wr4pped's (its front matter doesn't have `name: publish`, or its `description` doesn't mention `/wr4pped:publish`). With `npx skills` every installed skill is a sibling directory, so an unrelated skill named `publish` must never be run here. Mention in one line that installing it (`npx skills add DrewAPicture/wr4pped --skill publish`, or the whole plugin) gives a shareable `wr4pped.dev` link.
 - **This run's data isn't a github.com account's.** wr4pped.dev proves identity on github.com, and the `publish` skill looks for `output/<github.com login>-<year>.json`. Run both of these:
 
@@ -405,4 +401,4 @@ Skip this step when:
 
   The first goes to the same host as Step 2's calls (no `--hostname`), so it shows where this run's data came from. Skip publishing, and say in one line that only github.com activity can be published to wr4pped.dev, if the first doesn't print `https://github.com/<Step 2's login>` (ignoring case; for example `GH_HOST` points `gh` at a GitHub Enterprise server, which can hold the same login as github.com), if the second prints a different login than Step 2's (ignoring case), or if either command fails.
 
-A failed publish doesn't undo anything above: the artifact and the cached data blob stay as they are, and the user can retry with `/wr4pped:publish github <year>`.
+A failed publish doesn't undo anything above: the local HTML file and the cached data blob stay as they are, and the user can retry with `/wr4pped:publish github <year>`.
