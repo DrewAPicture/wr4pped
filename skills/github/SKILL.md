@@ -396,6 +396,13 @@ Skip this step when:
 - **The `publish` skill started this run** (its Step 3 runs this skill when data is missing). It publishes once this run finishes, so publishing here would do it twice.
 - **The user asked to keep it local** in the invocation or during the run (for example "don't publish", "local only", "just the artifact"). Mention in one line that they can publish later with `/wr4pped:publish github <year>`.
 - **The `publish` skill isn't installed next to this one**: there's no `<this skill's base directory>/../publish/SKILL.md` (e.g. only `github` was installed with `npx skills add ... --skill github`), or there is one but it isn't wr4pped's (its front matter doesn't have `name: publish`, or its `description` doesn't mention `/wr4pped:publish`). With `npx skills` every installed skill is a sibling directory, so an unrelated skill named `publish` must never be run here. Mention in one line that installing it (`npx skills add DrewAPicture/wr4pped --skill publish`, or the whole plugin) gives a shareable `wr4pped.dev` link.
-- **This run's data isn't a github.com account's.** wr4pped.dev proves identity on github.com, and the `publish` skill looks for `output/<github.com login>-<year>.json`. If Step 2 resolved a different login than `gh api --hostname github.com user --jq .login` returns (for example `GH_HOST` points `gh` at a GitHub Enterprise server), or that command fails, skip publishing and say in one line that only github.com activity can be published to wr4pped.dev.
+- **This run's data isn't a github.com account's.** wr4pped.dev proves identity on github.com, and the `publish` skill looks for `output/<github.com login>-<year>.json`. Run both of these:
+
+  ```
+  gh api user --jq .html_url
+  gh api --hostname github.com user --jq .login
+  ```
+
+  The first goes to the same host as Step 2's calls (no `--hostname`), so it shows where this run's data came from. Skip publishing, and say in one line that only github.com activity can be published to wr4pped.dev, if the first doesn't print `https://github.com/<Step 2's login>` (ignoring case; for example `GH_HOST` points `gh` at a GitHub Enterprise server, which can hold the same login as github.com), if the second prints a different login than Step 2's (ignoring case), or if either command fails.
 
 A failed publish doesn't undo anything above: the artifact and the cached data blob stay as they are, and the user can retry with `/wr4pped:publish github <year>`.
