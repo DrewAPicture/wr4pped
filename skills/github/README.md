@@ -14,7 +14,7 @@ Once installed, invoke it in Claude Code as:
 /wr4pped:github [year]
 ```
 
-`year` is optional — it defaults to the most recently completed calendar year. The skill authenticates as whoever is logged into the `gh` CLI and reports on that account only; it never looks up another user's activity.
+`year` is optional — it defaults to the most recently completed calendar year. When the dashboard is done, the skill publishes it to wr4pped.dev as a shareable `wr4pped.dev/w/<id>` link with the [`publish`](../publish/) skill, unless you ask it to keep things local. The skill authenticates as whoever is logged into the `gh` CLI and reports on that account only; it never looks up another user's activity.
 
 ## What you get
 
@@ -41,3 +41,4 @@ See `SKILL.md` for the full specification of how data is gathered, computed, and
 
 - [Claude Code](https://claude.com/claude-code)
 - [GitHub CLI](https://cli.github.com/) (`gh`), authenticated (`gh auth login`)
+- For the automatic publish to wr4pped.dev: the [`publish`](../publish/) skill installed alongside, `gh` with the `gist` scope, and `curl` and `jq` (see its README). Say "local only" to skip publishing.

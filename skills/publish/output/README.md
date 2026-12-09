@@ -1,6 +1,6 @@
 # output/
 
-This directory holds `published.json`, a small local record of this skill's successful publishes, keyed `<login>-<year>`. Each entry has only:
+This directory holds `published.json`, a small local record of this skill's successful publishes, keyed `<kind>/<login>-<year>` (for example `github/octocat-2026`). Each entry has only:
 
 - `wr4ppedUrl` — the shareable wr4pped.dev link,
 - `lastPublishedAt` — when wr4pped.dev accepted the publish (its `importedAt`),
