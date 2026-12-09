@@ -285,7 +285,7 @@ Before touching the template file in Step 7:
 
 ## Step 7: Fill the chosen template with the data blob
 
-This step is **file substitution, not generation**: take the template file for the theme chosen in Step 5a (one of `references/templates/*.html`), read it, and replace its `__DATA__` placeholder (inside the `<script type="application/json" id="wrapped-data">` tag) with the full JSON content of Step 5's `output/<login>-<year>.json` file — minified or not, doesn't matter, just valid JSON. Nothing else in the template changes. Keep the result in memory and hand it to Step 8, which writes the only copy (don't write a separate working file).
+This step is **file substitution, not generation**: take the template file for the theme chosen in Step 5a (one of `references/templates/*.html`), read it, and replace its `__DATA__` placeholder (inside the `<script type="application/json" id="wrapped-data">` tag) with the full JSON content of Step 5's `output/<login>-<year>.json` file — minified or not, doesn't matter, just valid JSON. Nothing else in the template changes. Write the result straight to Step 8's path, not to a separate working file, so the only copy is the one Step 8 keeps.
 
 The template's own script calls `wr4ppedNormalize()` on the data first, which expands the blob into the field names the prose below uses (`firstCommit.date`, `streaks.longest.startDate`, `weekdayDistribution`, `methodologyNotes`, badge labels like `"NIGHT OWL"` and so on). So the descriptions below refer to that expanded shape, not to the blob as written in Step 5.
 
