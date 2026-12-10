@@ -26,10 +26,10 @@
     "mergeCommits": 86,
     "directCommits": 1392,
     "cleanupCommits": 214,
-    "pullRequestsMerged": 118,
-    "issuesClosed": 27,
-    "peakWeekRepos": 9,
-    "driveByRepos": 6
+    "pullRequestsMerged": 84,
+    "issuesClosed": 11,
+    "peakWeekRepos": 6,
+    "driveByRepos": 2
   },
   "averages": {
     "contributionsPerWeekAll": 67.2,
