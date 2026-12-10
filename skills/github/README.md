@@ -22,7 +22,7 @@ Once installed, invoke it in Claude Code as:
 - **A full year, accurately.** Every API call is paginated to completion — no sampling, no early cutoffs, even when that means more requests.
 - **No repo or org names in the output.** Every stat is aggregated (counts, line totals, language weights) with nothing identifying a specific repository ever written into the data or shown on the dashboard.
 - **Ten themes, picked at random each run** — see `references/templates/` for all ten, fully self-contained HTML files.
-- **A clickable language breakdown**, an AI co-authorship table (Individual / Claude / Cursor / Codex), work-life-balance and schedule badges, a contribution heatmap, and more.
+- **A clickable language breakdown**, work-life-balance and schedule badges, a contribution heatmap, and more.
 
 ## Layout
 
