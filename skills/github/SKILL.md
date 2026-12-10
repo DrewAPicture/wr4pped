@@ -86,12 +86,14 @@ Use `gh api search/commits` and `gh api search/issues` (never the contribution-b
 gh api -X GET search/commits -f q="author:<login> author-date:<YEAR>-01-01..<YEAR>-12-31" -f per_page=100
 gh api -X GET search/issues  -f q="author:<login> type:pr created:<YEAR>-01-01..<YEAR>-12-31"
 gh api -X GET search/issues  -f q="author:<login> type:issue created:<YEAR>-01-01..<YEAR>-12-31"
+gh api -X GET search/issues  -f q="author:<login> type:pr is:merged merged:<YEAR>-01-01..<YEAR>-12-31"
+gh api -X GET search/issues  -f q="author:<login> type:issue is:closed closed:<YEAR>-01-01..<YEAR>-12-31"
 gh api -X GET search/issues  -f q="reviewed-by:<login> type:pr updated:<YEAR>-01-01..<YEAR>-12-31"
 ```
 
 - The commit search is for finding repos, not for the commit count (Step 4 sums 3c instead). Paginate its `items` (100/page) through **every page available** to collect the **full distinct set of `repository.full_name` values** touched this year — that repo list feeds Step 3c, and an incomplete repo list means an incomplete dashboard. Don't stop early to save requests.
 - While you're already paginating those `items`, harvest `commit.author.date` from every item at no extra request cost — each one carries the commit's original local UTC offset (e.g. `"2026-09-04T15:51:51.000-06:00"`), not normalized to UTC. Keep every `(date-with-offset, repository.full_name)` pair; Step 4 derives the night-owl/early-bird badge and the first/last commit of the year from this list. Don't discard it after counting repos — it costs nothing to keep and re-fetching it later would cost a full re-scan.
-- The three issue-search calls only need `.total_count` from a single page each — no pagination needed there since the total itself is all that's wanted.
+- The five issue-search calls only need `.total_count` from a single page each — no pagination needed there since the total itself is all that's wanted.
 - The reviewed-by query is an approximation for "reviews given" (it counts PRs reviewed, not individual review submissions) — this one's a genuine API-shape limitation, not a shortcut, since the search API has no direct review-event count. Note it to the user as a known approximation; don't try to work around it with extra calls.
 - **The Search API's 1000-result cap**: a single search query can only return 1000 results total, no matter how many pages you request. If `author-date:<YEAR>-01-01..<YEAR>-12-31` alone would exceed that (i.e. `.total_count` for the full year is at or near 1000), **split the query into sub-ranges** (e.g. by month or quarter) and run several capped-under-1000 searches instead of one that truncates — this is exactly the kind of extra work that's worth doing for completeness. Merge the repo sets found across sub-range queries.
 - **Rate limiting**: the Search API is capped at **30 requests/minute** (vs. 5000/hour for core). This limits your *pace*, not your *scope* — if a thorough scan needs more than 30 requests, pause and let the limit reset (`gh api rate_limit --jq .resources.search` to check remaining/reset time) rather than cutting the scan short. A 429 or rate-limit error means "wait and retry," never "give up and approximate."
@@ -109,7 +111,7 @@ query($id: ID!) {
     defaultBranchRef { target { ... on Commit {
       history(first: 100, since: "<YEAR>-01-01T00:00:00Z", until: "<YEAR>-12-31T23:59:59Z", author: {id: $id}) {
         totalCount
-        nodes { additions deletions parents { totalCount } }
+        nodes { additions deletions parents { totalCount } committedDate }
         pageInfo { hasNextPage endCursor }
       }
     } } }
@@ -144,8 +146,10 @@ query($id: ID!) {
   gh api graphql -f query='
   query($login: String!) {
     user(login: $login) {
+      createdAt
       repositories(first: 100, ownerAffiliations: OWNER, orderBy: {field: CREATED_AT, direction: DESC}) {
         totalCount
+        totalDiskUsage
         nodes { nameWithOwner createdAt isPrivate isFork }
       }
     }
@@ -154,6 +158,20 @@ query($id: ID!) {
   This one field (unlike `contributionsCollection`'s breakdowns) is **not** subject to the private-repo masking from Step 3's opening explanation — `isPrivate` just tells you which repos are private, it doesn't exclude them from the list. If `totalCount` exceeds 100, paginate the same way as everywhere else in this skill (full coverage, no early stopping) — most individual accounts won't hit this, but don't assume.
   - **New repos created**: count of `nodes` where `createdAt` falls in the target year.
   - **Repos forked this year**: count of `nodes` where `createdAt` falls in the target year **and** `isFork` is `true` — this is "repos you forked from others," not forks *of* your own repos (GitHub's `forkCount` field on a repo counts the latter; that's a different stat and isn't what's wired up here).
+
+- **Gists created this year** (public and secret): one paginated `viewer` query, newest first, so it can stop at the first gist created before the target year:
+  ```
+  gh api graphql -f query='
+  query($cursor: String) {
+    viewer {
+      gists(first: 100, after: $cursor, privacy: ALL, orderBy: {field: CREATED_AT, direction: DESC}) {
+        pageInfo { hasNextPage endCursor }
+        nodes { createdAt isPublic }
+      }
+    }
+  }' -f cursor="<cursor-or-omit-on-first-call>"
+  ```
+  Count the nodes whose `createdAt` falls in the target year, split by `isPublic`. Secret gists only come back for the authenticated user's own account (and need the `gist` scope that `gh auth login` grants by default), so this skill always queries `viewer`, never `user(login:)`. Only `createdAt` and `isPublic` are read: no gist names, descriptions or files.
 
 **General rate-limit discipline for this skill**: prefer the efficient path by default — batch calls where batching is free (GraphQL aliases, totals instead of itemized pages), and use the fewest requests that still get complete, accurate data. That efficiency is usually enough to keep this quick. But if the two ever trade off against each other, don't cut scope to save time: check `gh api rate_limit --jq '.resources.core, .resources.search'` proactively before a large batch of calls, and if a limit is close to exhausted, pause until it resets (the same call reports the reset timestamp) rather than stopping short. The one thing to never do is retry a failed call in a tight loop with no backoff; wait for the specific condition (rate-limit reset, transient network error) to clear, then retry.
 
@@ -203,14 +221,14 @@ From 3b + 3c:
 - **Average commit size**: `(linesAdded + linesRemoved) / commits`.
 - **Divide-by-zero guard for every ratio in this step**: when a denominator is 0 (no 3c commits, no changed lines, no active days, no PRs), write `0` for that ratio. The commit count comes only from 3c, so it can be 0 even when 3b's search found commits (every 3b repo deleted, inaccessible, or with commits only off the default branch). Never write `NaN`, `Infinity` or `null`: Python's `json.dumps` writes `NaN`, which isn't valid JSON, and wr4pped.dev rejects a blob whose averages aren't numbers.
 - **Biggest single commit**: the one commit (across all of 3c's `nodes`) with the highest `additions + deletions`; keep just the two numbers — no repo name (see Step 5's "no repo/org names" note).
-- **PRs opened**, **issues opened**, **reviews given (approx.)**: `.total_count` from the three issue-search queries in 3b.
+- **PRs opened**, **issues opened**, **reviews given (approx.)**, **PRs merged**, **issues closed**: `.total_count` from the five issue-search queries in 3b. PRs merged counts the user's own PRs merged during the year (whenever they were opened); issues closed counts issues the user opened that were closed during the year, by anyone (the search API can't tell who closed them). Write them as `totals.pullRequestsMerged` and `totals.issuesClosed`.
 - **Review-to-PR ratio**: `reviewsGiven / pullRequestsOpened` (guard against divide-by-zero if no PRs were opened) — a ratio notably above 1 is worth calling out as "gives more than they ask for."
-- **Languages**: per repo touched (from 3b's repo list), fetch `primaryLanguage.name` (one cheap field, can be folded into the 3c GraphQL batch per repo) and weight by that repo's commit `totalCount` from 3c; sum per language. Skip any repo whose `primaryLanguage` is `null` (GitHub detected no language, or 3c returned nothing for the repo because it was deleted or can't be reached), here and in the languages-by-lines list below: wr4pped.dev rejects a language entry without a name. Skipped repos still count toward the commit and line totals; they're just left out of the language lists, so the percentages cover the commits that have a language. Keep **every** distinct language, not just a top few — each one's `weight / totalWeight` is a real percentage of the whole, and trimming the list would make those percentages not add up to 100%. Sort descending by weight. This `weight` (commit-count-based) is what drives the polyglot pie chart — keep it as-is for that purpose.
-- **Languages by lines** (a separate aggregation from the commit-weighted one above): for each repo, also sum that repo's `additions`/`deletions` from 3c and attribute the total to the repo's `primaryLanguage.name`. This gives **lines added**, **lines removed**, and **net lines** per language — a genuinely different cut than the commit-count weighting, since a language can dominate by commit count while barely moving the line count (or vice versa). From this, derive:
-  - **Top language by lines**: the language with the highest `linesAdded + linesRemoved`, which may differ from the commit-weighted top language in `languages` — that's expected and part of why both exist.
-  - **Net lines per language**: `linesAdded - linesRemoved` per language, so a dashboard can show which languages you grew vs. shrank this year.
-- **Distinct language count** and **polyglot badge**: `length` of the commit-weighted `languages` list. `1` → `"SPECIALIST"`; `2-3` → `"GENERALIST"`; `4+` → `"POLYGLOT"`. The blob stores the ID: `specialist`, `generalist` or `polyglot`.
+- **Languages**: per repo touched (from 3b's repo list), fetch `primaryLanguage.name` (one cheap field, can be folded into the 3c GraphQL batch per repo) and weight by that repo's commit `totalCount` from 3c; sum per language. Skip any repo whose `primaryLanguage` is `null` (GitHub detected no language, or 3c returned nothing for the repo because it was deleted or can't be reached): wr4pped.dev rejects a language entry without a name. Skipped repos still count toward the commit and line totals; they're just left out of `languages`, so the percentages cover the commits that have a language. Keep **every** distinct language, not just a top few — each one's `weight / totalWeight` is a real percentage of the whole, and trimming the list would make those percentages not add up to 100%. Sort descending by weight. This `weight` (commit-count-based) is what drives the Code tab's language bar — keep it as-is for that purpose. The full list is still written even though the bar shows only the top five: the percentages and the "out of X total" count come from it.
+- **Distinct language count**: `length` of the commit-weighted `languages` list (`totals.distinctLanguages`).
 - **Merge vs. direct commits**: from 3c's `parents.totalCount` on every commit node (already fetched once `parents { totalCount }` is added to the 3c query) — a commit with `parents.totalCount > 1` is a merge commit, everything else (0 parents for an initial commit, or 1 for a normal commit) counts as direct. Sum both counts across every repo/page. Gives a `mergeCommits` / `directCommits` split and a merge ratio (`mergeCommits / commits`).
+- **Cleanup commits** (`totals.cleanupCommits`): count of 3c commit nodes whose `deletions > additions`, across every repo/page — commits that left the codebase smaller than they found it. Merge commits usually report 0/0 and so never count.
+- **Repos per active week** (`averages.reposPerActiveWeek`) and **most repos in one week** (`totals.peakWeekRepos`): bucket every 3c commit node by week using its `committedDate`, converted to the user's `timeZone` (Step 5) and keyed by the Sunday that starts its week (the same Sunday-start weeks as 3a's calendar). For each week, count the distinct repos with at least one commit. `reposPerActiveWeek` is the mean of those counts over weeks with at least one commit, rounded to one decimal; `peakWeekRepos` is the largest count. Both are 0 when there are no 3c commits. Repo names are only used for the count and never written.
+- **Drive-by repos** (`totals.driveByRepos`): count of repos whose 3c `totalCount` is exactly 1 — repos that got a single commit from the user this year. Write 0 when there are none; the dashboard hides the tile at 0.
 - **Code velocity**: `(linesAdded + linesRemoved) / activeDays` (from `totals.activeDays`, computed in the calendar section above) — lines of code changed per day actually worked, a more code-shaped pace metric than a repo/account count.
 
 From 3d:
@@ -219,6 +237,9 @@ From 3d:
 - **Distinct organizations**: count of distinct owner segments across the 3b repo list.
 - **New repos created**: count of `repositories.nodes` whose `createdAt` falls in the target year.
 - **Repos forked this year**: count of `repositories.nodes` whose `createdAt` falls in the target year and `isFork` is `true`.
+- **Gists created** (`totals.gistsPublic`, `totals.gistsSecret`): the public and secret counts from 3d's gist query.
+- **Repo storage** (`totals.repoStorageKb`): `repositories.totalDiskUsage` from 3d's repo query, in kilobytes, as GitHub reports it (read it from the first page; it covers every owned repo, not just that page). A current snapshot, not a this-year figure. Always written; the dashboard hides it on work profiles, where most code lives in an employer's org rather than the user's own repos.
+- **Account-age badge** (`badges.accountAge`): whole years from the user's `createdAt` (3d's repo query) to `generatedAt`, written as a tier ID, never the date itself: `newborn` (0–1), `toddler` (2–5), `preteen` (6–9), `adolescent` (10–13), `teenager` (14–17) or `adult` (18+).
 
 `followers.totalCount` (from 3a's query) is a current snapshot, not year-specific — label it that way in the dashboard.
 
@@ -240,15 +261,15 @@ This skill ships a committed template at `references/example.json` with the full
 - **Badges are enum IDs**, with the labels living in the templates:
   - `badges.workLifeBalance`: `{id, weekendRatio}`, `id` one of `wlb-warrior`, `weekend-opsec`, `side-quest-grinder`, `glutton-for-punishment`.
   - `badges.schedule`: `{id, share}`, `id` one of `night-owl`, `early-bird`, `day-bee` (the bucket is implied by the ID).
-  - `badges.polyglot`: `{id, languageCount}`, `id` one of `specialist`, `generalist`, `polyglot`.
-- `languages` (`{name, weight}`) and `languagesByLines` (`{name, linesAdded, linesRemoved, netLines}`) use GitHub's own language names (`primaryLanguage.name`). `name` is required and can't be `null`, so leave out repos whose `primaryLanguage` is `null` (see Step 4's Languages). The top language by lines is derived by the template, so it isn't written.
+  - `badges.accountAge`: `{id}`, `id` one of `newborn`, `toddler`, `preteen`, `adolescent`, `teenager`, `adult`.
+- `languages` (`{name, weight}`) uses GitHub's own language names (`primaryLanguage.name`). `name` is required and can't be `null`, so leave out repos whose `primaryLanguage` is `null` (see Step 4's Languages).
 - **No `methodologyNotes`.** The caveats from Steps 3–4 are fixed text that the templates add themselves, plus a "year still in progress" note when `generatedAt` falls on or before December 31 of the wrapped year. If a new stat needs a new caveat, add it to `wr4ppedNormalize()` (canonical copy: wr4pped-web `scripts/wr4pped-normalize.js`) and sync the templates in both repos, rather than writing text into the blob.
 
 Treat the schema as living, not locked: add stats as they come up, as numbers (wr4pped.dev rejects any field it doesn't know that holds text), and once a field ships, update `references/example.json` to match and keep every later run consistent with it. A new field the dashboard should show also needs a template change in both this repo and wr4pped-web.
 
 Older cached files in `output/` may predate this format (dates and labels as strings). Step 2a never reuses them (they hold co-author emails and free text); the next run refreshes and rewrites the file.
 
-Include the Step 2b answer as a top-level `isWorkProfile` boolean, alongside `login`/`year`. `averages` and `biggestCommit` are required (zeros for a year with no commits), and each `languages` item needs `name` and `weight`, each `languagesByLines` item `name`, `linesAdded`, `linesRemoved` and `netLines`. All the streak and weekend-ratio fields (`streaks.*`, `badges.workLifeBalance`) still get computed and written either way — `isWorkProfile` only tells the renderer in Step 7 what to do with them, it doesn't change what Step 3/4 collect.
+Include the Step 2b answer as a top-level `isWorkProfile` boolean, alongside `login`/`year`. `averages` and `biggestCommit` are required (zeros for a year with no commits), and each `languages` item needs `name` and `weight`. All the streak and weekend-ratio fields (`streaks.*`, `badges.workLifeBalance`) still get computed and written either way — `isWorkProfile` only tells the renderer in Step 7 what to do with them, it doesn't change what Step 3/4 collect.
 
 **No repo or org names appear anywhere in this blob, by design** — `firstCommitAt`/`lastCommitAt` are bare timestamps (no repo), `biggestCommit` carries only `additions`/`deletions`/`total` (no `.repo`), and there is no `topRepos` field at all. Repo/org identity is used internally (Steps 3-4) to group commits and weight languages, but once that grouping work is done, the repo-name string itself is discarded rather than carried into the JSON — only the aggregated numbers (counts, lines, dates, language weights) get written. This means the blob is safe to share without any name-redaction step: there's nothing identifying left to redact. If a future stat seems to need a repo name for context, default to omitting it rather than adding one back — this was a deliberate simplification, not an oversight.
 
@@ -299,7 +320,7 @@ What's already built into all ten templates (for reference/documentation — see
       - `"NIGHT OWL"` → owl glyph 🦉 (22:00–04:00 local)
       - `"EARLY BIRD"` → bird glyph 🐦 (05:00–09:00 local)
       - `"DAY BEE"` → bee glyph 🐝 (everything else)
-    - `polyglot.id` (`"SPECIALIST"` / `"GENERALIST"` / `"POLYGLOT"`) — not gated.
+    - `accountAge.id` — not gated. How long the account has existed, as a fun life stage: `"NEWBORN"` 🍼 (0–1 yrs) / `"TODDLER"` 🧸 (2–5) / `"PRE-TEEN"` 🎒 (6–9) / `"ADOLESCENT"` 🛹 (10–13) / `"TEENAGER"` 🎧 (14–17) / `"ADULT"` 🎓 (18+). Only the tier is published, never the account's creation date.
   - **Overview tab** (in this order — headline numbers first, since they're the headline):
     1. Headline bento grid: a large hero tile for total contributions (span 2 cols × 2 rows), smaller 1×1 tiles for commits and PRs opened, then — **in this exact order** — repos forked this year (`totals.reposForked`), total comments (`totals.comments`), and reviews given (`totals.reviewsGiven`). All three of the latter are plain 1×1 tiles with just a number and label — no `.sub` caption, no review-to-PR ratio, no issues-opened count folded in anywhere on this tile. This tile used to be a wider 1-row-2-column stacked tile with three separate rows (reviews/ratio/issues); it's now a single 1×1 tile like its neighbors, and the ratio/issues numbers were dropped from the Overview tab entirely, not relocated — they aren't tracked as a visible stat elsewhere unless a later revision adds them back deliberately.
     2. Bookends: two small callouts from `firstCommit`/`lastCommit` (date only — no repo name) side by side.
@@ -307,6 +328,7 @@ What's already built into all ten templates (for reference/documentation — see
   - **Contributions tab** (section header reads "CONTRIBUTION LOG"; bento grid, varied shapes — see examples below):
     - **Streak tiles, from `streaks` — gate on `isWorkProfile`**: longest streak, streak-at-year-end, and longest gap only mean what they claim on an account with no fixed schedule. On a M–F work profile, a streak structurally caps near 5 days and "longest gap" is just the weekend repeating — showing them as if they were notable is misleading, not just uninteresting. If `isWorkProfile` is `true`, **omit the streak tiles entirely** rather than rendering them grayed-out or caveated. If `false`, render them as normal stat tiles.
     - 1×1 tiles: active days, active weeks, distinct organizations (`totals.distinctOrgs` — a plain count, free to compute from the repo list), peak day (count + date).
+    - Stacked 1×1 tiles after organizations: **repos per active week** over **most repos in a week** (`averages.reposPerActiveWeek`, `totals.peakWeekRepos`), and **pull requests merged** over **issues closed** (`totals.pullRequestsMerged`, `totals.issuesClosed`). The repos tile gets a third row, **drive-by repos** (`totals.driveByRepos`, labeled as repos with one commit), only when it is above 0. Then **public gists** over **secret gists** (`totals.gistsPublic`, `totals.gistsSecret`). Then a 1×1 **repo storage (current)** tile, left out when `isWorkProfile` is true.
     - Averages tile (stacked, 1 row × 2 columns): **qualify every average by what it's an average of** — "AVG CONTRIBUTIONS / ACTIVE WEEK" and "AVG CONTRIBUTIONS / CALENDAR WEEK" from `averages.contributionsPerWeekActive`/`contributionsPerWeekAll`, never a bare "AVG / ACTIVE WEEK" that leaves the reader guessing what's being averaged.
     - Peak month tile: show the **month name** (e.g. "October"), not the raw `YYYY-MM` string from `busiest.month.name` — parse it and format it.
     - Peak week tile: **two-column layout** (count on one side, a human date range on the other, e.g. "Oct 10–16, 2025"), computed from `busiest.week.startDate` + 6 days — not a bare week-number or start-date label. Label the count side "PEAK WEEK CONTRIBUTIONS", not a bare "PEAK WEEK" (which leaves the reader guessing what's being counted — commits? contributions? something else).
@@ -314,14 +336,14 @@ What's already built into all ten templates (for reference/documentation — see
     - Contribution heatmap: CSS grid of day cells from `calendar`, green intensity scaled by `count`, with an interactive readout (hover/tap a cell to show its date and count) rather than relying on a native tooltip alone.
   - **Code tab** (bento grid) — every tile here should be a genuinely *code*-shaped stat (what the code looked like, not account/repo metadata — `distinctRepos`/`newReposCreated`/`reposForked`/`followers` moved out of this tab; `distinctRepos` is still visible as the hero tile's sub-caption on Overview, and `reposForked` moved to the Overview bento per above):
     - Combined lines-added/removed tile: one continuous two-color split bar (`totals.linesAdded` vs `totals.linesRemoved`), with net lines and deletion ratio as a caption underneath.
-    - 1×1 tiles: average commit size (amber hero styling works well here, from `averages.avgCommitSize`), **code velocity** (`averages.codeVelocity`, labeled as lines changed per active day — qualify the unit, don't just show a bare number), **merge vs. direct commits** (a stacked two-row tile: `totals.mergeCommits` and `totals.directCommits`, or fold `averages.mergeRatio` into a caption), and **top language by lines** (`topLanguageByLines.name`, with its `linesAdded`/`linesRemoved` as a caption — distinct from the commit-weighted top language a user might expect, and worth a brief label distinguishing it, e.g. "TOP LANGUAGE (BY LINES)").
+    - 1×1 tiles: average commit size (amber hero styling works well here, from `averages.avgCommitSize`), **code velocity** (`averages.codeVelocity`, labeled as lines changed per active day — qualify the unit, don't just show a bare number), **merge vs. direct commits** (a stacked two-row tile: `totals.mergeCommits` and `totals.directCommits`, or fold `averages.mergeRatio` into a caption), and a 2-wide **cleanup commits** tile (`totals.cleanupCommits`). There's no top-language tile: the language bar below covers it.
   - Methodology footnotes: render every string in `methodologyNotes` as a small in-theme note near the relevant stat, or grouped in a collapsed accordion at the bottom (not always-visible text, which crowds the page) — this is where the reviews-approximation, default-branch-only, and similar caveats surface, not invented copy.
 - **Motion**: tasteful only — e.g. typewriter-in on the title, a brief flicker/glitch on load. No continuous looping animation that would be distracting if the tab stays open.
 - **Empty state** (zero contributions): if `totals.contributions` is 0, replace the stat tiles with an in-theme message (see per-theme copy below) rather than showing all-zero tiles or erroring.
 
 All ten templates are single self-contained pages: inline CSS/JS, Google Fonts as the only external resource (stylesheets only), phone-width layout (no horizontal scroll), and no inline event handlers (wr4pped.dev serves them under a nonce CSP). Most are dark; classifieds, upvote and top8 are light on purpose. Keep any template edit within those rules.
 
-Also shared across all ten templates: the polyglot badge (`badges.polyglot`) is clickable and opens a modal with an inline SVG pie chart of `languages` (every language as a true proportional slice, color-coded, with a swatch+name+percentage legend) — not a tiered threshold list like the other two badges. There is no separate "Language Scan" tile/section on the Code tab in any theme; the pie modal is the only place the commit-weighted language breakdown appears. If it's easy to fit without crowding the modal, add each language's `netLines` (from `languagesByLines`, matched by name) as a small secondary line per legend entry — net lines *per language* is a breakdown, not a single number, so it belongs here rather than as its own Code tab tile.
+Also shared across all ten templates: the Code tab closes with a language split bar, the same one-line bar + legend treatment as the weekday distribution. It shows the top five languages from `languages` by commit weight, with bar widths filling the bar and each legend entry giving that language's share of all commits. When there are more than five, the heading reads "Top 5 languages" with an "out of X total" subhead; otherwise just "Languages". There's no language badge or pie modal.
 
 ### Per-theme skin (what differs between the ten template files)
 
@@ -351,7 +373,7 @@ Also shared across all ten templates: the polyglot badge (`badges.polyglot`) is 
 
 **`references/templates/geocities.html`** — intentionally-garish late-90s personal homepage:
 - Palette: navy tiled/striped background (CSS `repeating-linear-gradient`, not an image), clashing fonts (Comic Sans body, Times New Roman headings/dates, Courier New for "technical" numbers).
-- Panels (tiles, badges, bookends, accordion) are **transparent** against the striped background — this was a deliberate revision after the first pass used solid white/gray cards and it read as too stark/glaring. Stat text and labels use light colors (cyan/yellow/lime tokens) to stay legible against the dark tiled background; don't revert panels to an opaque light fill. The **badge-tier and pie-chart modals keep a white background with dark text** — that's a deliberate exception (a focused popup reads better opaque), not an oversight to "fix" into transparency.
+- Panels (tiles, badges, bookends, accordion) are **transparent** against the striped background — this was a deliberate revision after the first pass used solid white/gray cards and it read as too stark/glaring. Stat text and labels use light colors (cyan/yellow/lime tokens) to stay legible against the dark tiled background; don't revert panels to an opaque light fill. The **badge-tier modals keep a white background with dark text** — that's a deliberate exception (a focused popup reads better opaque), not an oversight to "fix" into transparency.
 - Chrome: deliberately **inconsistent** borders — tiles cycle through 5 different border treatments (ridge/dotted/double/groove/none+box-shadow) via `:nth-of-type`, badges each get a different border style — this randomness is the point, don't make it consistent.
 - Marquee scrolling banner text, a CSS-faked "UNDER CONSTRUCTION" banner with a bouncing 🚧, a deterministic (not random-per-reload) "hit counter" derived from the real stats, a webring-style footer, and a mouse-trail sparkle-emoji cursor effect (desktop/mouse only, skips touch, respects `prefers-reduced-motion`).
 - Sign-off (Step 9): "★ THANKS FOR STOPPING BY ★" / webring framing.

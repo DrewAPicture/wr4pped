@@ -17,14 +17,22 @@
     "activeDays": 209,
     "activeWeeks": 44,
     "distinctRepos": 9,
-    "distinctLanguages": 5,
+    "distinctLanguages": 7,
     "followers": 0,
     "distinctOrgs": 3,
     "newReposCreated": 2,
     "comments": 410,
     "reposForked": 1,
     "mergeCommits": 86,
-    "directCommits": 1392
+    "directCommits": 1392,
+    "cleanupCommits": 214,
+    "pullRequestsMerged": 84,
+    "issuesClosed": 11,
+    "peakWeekRepos": 6,
+    "driveByRepos": 2,
+    "gistsPublic": 4,
+    "gistsSecret": 7,
+    "repoStorageKb": 1843200
   },
   "averages": {
     "contributionsPerWeekAll": 67.2,
@@ -33,7 +41,8 @@
     "deletionRatio": 0.186,
     "reviewToPrRatio": 2.21,
     "mergeRatio": 0.0582,
-    "codeVelocity": 283.6
+    "codeVelocity": 283.6,
+    "reposPerActiveWeek": 3.4
   },
   "streaks": {
     "longest": {
@@ -76,9 +85,8 @@
       "id": "night-owl",
       "share": 0.41
     },
-    "polyglot": {
-      "id": "generalist",
-      "languageCount": 3
+    "accountAge": {
+      "id": "preteen"
     }
   },
   "calendar": [0, 7, 5, 3, 1, 8, 6, 4, 2, 0, 7, 0, 3, 1, 8, 6, 4, 2, 0, 7, 5, 3, 0, 8, 6, 4, 2, 0, 7, 5, 3, 1, 8, 0, 4, 2, 0, 7, 5, 3, 1, 8, 6, 4, 0, 0, 7, 5, 3, 1, 8, 6, 4, 2, 0, 0, 5, 3, 1, 8, 6, 4, 2, 0, 7, 5, 0, 1, 8, 6, 4, 2, 0, 7, 5, 3, 1, 0, 6, 4, 2, 0, 7, 5, 3, 1, 8, 6, 0, 2, 0, 7, 5, 3, 1, 8, 6, 4, 2, 0, 7, 5, 3, 1, 8, 6, 4, 2, 0, 7, 0, 3, 1, 8, 6, 4, 2, 0, 7, 5, 3, 0, 8, 6, 4, 2, 0, 7, 5, 3, 1, 8, 0, 4, 2, 0, 7, 5, 3, 1, 8, 6, 4, 0, 0, 7, 5, 3, 1, 8, 6, 4, 2, 0, 0, 5, 3, 1, 8, 6, 4, 2, 0, 7, 5, 0, 1, 8, 6, 4, 2, 0, 7, 5, 3, 1, 0, 6, 4, 2, 0, 7, 5, 3, 1, 8, 6, 0, 2, 0, 7, 5, 3, 1, 8, 6, 4, 2, 0, 7, 5, 3, 1, 8, 6, 4, 2, 0, 7, 0, 3, 1, 8, 6, 4, 2, 0, 7, 5, 3, 0, 8, 6, 4, 2, 0, 7, 5, 3, 1, 8, 0, 4, 2, 0, 7, 5, 3, 1, 8, 6, 4, 0, 0, 7, 5, 3, 1, 8, 6, 4, 2, 0, 0, 5, 3, 1, 8, 6, 4, 2, 0, 7, 5, 0, 1, 8, 6, 4, 2, 0, 7, 5, 3, 1, 0, 6, 4, 2, 0, 7, 5, 3, 1, 8, 6, 0, 2, 0, 7, 5, 3, 1, 8, 6, 4, 2, 0, 7, 5, 3, 1, 8, 6, 4, 2, 0, 7, 0, 3, 1, 8, 6, 4, 2, 0, 7, 5, 3, 0, 8, 6, 4, 2, 0, 7, 5, 3, 1, 8, 0, 4, 2, 0, 7, 5, 3, 1, 8, 6, 4, 0, 0, 7, 5, 3, 1, 8, 6, 4, 2, 0, 0, 5, 3, 1, 8, 6, 4, 2, 0, 7, 5, 0, 1],
@@ -103,38 +111,14 @@
     {
       "name": "Dockerfile",
       "weight": 3
-    }
-  ],
-  "languagesByLines": [
-    {
-      "name": "JavaScript",
-      "linesAdded": 31204,
-      "linesRemoved": 6918,
-      "netLines": 24286
     },
     {
-      "name": "TypeScript",
-      "linesAdded": 14209,
-      "linesRemoved": 3540,
-      "netLines": 10669
+      "name": "HTML",
+      "weight": 2
     },
     {
-      "name": "PHP",
-      "linesAdded": 2600,
-      "linesRemoved": 540,
-      "netLines": 2060
-    },
-    {
-      "name": "Shell",
-      "linesAdded": 150,
-      "linesRemoved": 40,
-      "netLines": 110
-    },
-    {
-      "name": "Dockerfile",
-      "linesAdded": 50,
-      "linesRemoved": 4,
-      "netLines": 46
+      "name": "CSS",
+      "weight": 1
     }
   ]
 }
