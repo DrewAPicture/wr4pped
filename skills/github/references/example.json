@@ -28,7 +28,8 @@
     "cleanupCommits": 214,
     "pullRequestsMerged": 118,
     "issuesClosed": 27,
-    "peakWeekRepos": 9
+    "peakWeekRepos": 9,
+    "driveByRepos": 6
   },
   "averages": {
     "contributionsPerWeekAll": 67.2,
