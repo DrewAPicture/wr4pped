@@ -124,9 +124,9 @@
   "languagesByLines": [
     {
       "name": "JavaScript",
-      "linesAdded": 31204,
-      "linesRemoved": 6918,
-      "netLines": 24286
+      "linesAdded": 31044,
+      "linesRemoved": 6878,
+      "netLines": 24166
     },
     {
       "name": "TypeScript",
@@ -151,6 +151,18 @@
       "linesAdded": 50,
       "linesRemoved": 4,
       "netLines": 46
+    },
+    {
+      "name": "HTML",
+      "linesAdded": 120,
+      "linesRemoved": 30,
+      "netLines": 90
+    },
+    {
+      "name": "CSS",
+      "linesAdded": 40,
+      "linesRemoved": 10,
+      "netLines": 30
     }
   ]
 }
