@@ -24,7 +24,11 @@
     "comments": 410,
     "reposForked": 1,
     "mergeCommits": 86,
-    "directCommits": 1392
+    "directCommits": 1392,
+    "cleanupCommits": 214,
+    "pullRequestsMerged": 118,
+    "issuesClosed": 27,
+    "peakWeekRepos": 9
   },
   "averages": {
     "contributionsPerWeekAll": 67.2,
@@ -33,7 +37,8 @@
     "deletionRatio": 0.186,
     "reviewToPrRatio": 2.21,
     "mergeRatio": 0.0582,
-    "codeVelocity": 283.6
+    "codeVelocity": 283.6,
+    "reposPerActiveWeek": 3.4
   },
   "streaks": {
     "longest": {
