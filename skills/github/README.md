@@ -21,7 +21,7 @@ Once installed, invoke it in Claude Code as:
 - **Real numbers, not GitHub's public-profile estimate.** This skill pulls private-repo activity you can actually see, instead of the masked/undercounted totals GitHub shows on a public contribution graph.
 - **A full year, accurately.** Every API call is paginated to completion — no sampling, no early cutoffs, even when that means more requests.
 - **No repo or org names in the output.** Every stat is aggregated (counts, line totals, language weights) with nothing identifying a specific repository ever written into the data or shown on the dashboard.
-- **Five themes, picked at random each run** — see `references/templates/` for all five, fully self-contained HTML files.
+- **Ten themes, picked at random each run** — see `references/templates/` for all ten, fully self-contained HTML files.
 - **A clickable language breakdown**, an AI co-authorship table (Individual / Claude / Cursor / Codex), work-life-balance and schedule badges, a contribution heatmap, and more.
 
 ## Layout
@@ -31,7 +31,7 @@ skills/github/
 ├── SKILL.md                     the skill definition Claude Code reads
 ├── references/
 │   ├── example.json              the data schema, documented with placeholder values
-│   └── templates/                the five themed dashboard templates
+│   └── templates/                the ten themed dashboard templates
 └── output/                       generated per-run data (gitignored, not committed)
 ```
 
