@@ -14,7 +14,7 @@ if [ ! -f "$lib" ]; then echo "error: the publish skill isn't installed next to 
 . "$lib"
 case "$year" in [0-9][0-9][0-9][0-9]) ;; *) echo "error: year must be four digits"; exit 64 ;; esac
 case "$kind" in ''|*[!a-z0-9-]*) echo "error: kind must be lowercase letters, digits and hyphens"; exit 64 ;; esac
-case "$want" in ''|*[!A-Za-z0-9-]*) echo "error: login must be a GitHub login"; exit 64 ;; esac
+case "$want" in ''|*[!A-Za-z0-9_-]*) echo "error: login must be a GitHub login"; exit 64 ;; esac
 w4_start
 w4_verify unpublish "$want"
 

@@ -43,7 +43,7 @@ npx skills add DrewAPicture/wr4pped --skill unpublish
 
 `publish` publishes the `github` skill's output, so install `github` too if you install `publish` this way. `unpublish` uses `publish`'s code, so install `publish` alongside it.
 
-With this path, invoke a skill however `npx skills` surfaces installed skills for your setup (not as `/wr4pped:github`/`/wr4pped:publish`, since that slash-command form only exists for plugins installed via Option A).
+With this path, invoke a skill however `npx skills` surfaces installed skills for your setup (not as `/wr4pped:github`, `/wr4pped:publish` or `/wr4pped:unpublish`, since that slash-command form only exists for plugins installed via Option A).
 
 See each skill's own README (linked above) for details on what it does and how it works.
 
