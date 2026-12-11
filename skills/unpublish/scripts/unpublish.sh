@@ -19,7 +19,7 @@ w4_start
 w4_verify unpublish "$want"
 
 # 4. Unpublish (one retry after 409 conflict or a short 429)
-ureq() { W4_P=$code W4_K=$kind W4_Y=$year jq -nc '{code: env.W4_P, kind: env.W4_K, year: (env.W4_Y | tonumber)}'; }
+ureq() { W4_P=$code W4_K=$kind W4_Y=$year jq -nc '{code: env.W4_P, kind: env.W4_K, year: env.W4_Y}'; }
 post /api/wraps/unpublish "$(ureq)" || neterr unpublish
 if [ "$http" = 409 ]; then
   echo "unpublish: 409 conflict, retrying once"; sleep 2
