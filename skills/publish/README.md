@@ -31,7 +31,8 @@ This skill publishes that data skill's output for the requested year. If you hav
 skills/publish/
 ├── SKILL.md                      the skill definition Claude Code reads
 ├── scripts/
-│   └── publish.sh                the challenge, verify and publish script SKILL.md runs
+│   ├── publish.sh                the publish script SKILL.md runs
+│   └── lib/wr4pped-auth.sh       the challenge, gist and verify steps, shared with unpublish
 ├── references/
 │   └── api.md                    the wr4pped.dev REST contract this skill calls
 └── output/                       local record of the last publish per kind and year (gitignored)

@@ -8,6 +8,7 @@ A Claude Code plugin collecting skills that turn a year of activity into a share
 
 - **[`github`](skills/github/)** — your GitHub year in review: commits, lines changed, PRs, reviews, languages, streaks, and more, rendered in one of ten random themes. Invoke as `/wr4pped:github`.
 - **[`publish`](skills/publish/)** — publish a dashboard's data (a kind, such as `github`, and a year) to [wr4pped.dev](https://wr4pped.dev) as a shareable `wr4pped.dev/w/<id>` link, without leaving Claude Code. `github` runs it automatically when it finishes: `gh` proves your GitHub identity with a temporary secret gist (deleted straight away) and the data goes directly to wr4pped.dev. Needs the [GitHub CLI](https://cli.github.com/) logged in with the `gist` scope. Invoke as `/wr4pped:publish`.
+- **[`unpublish`](skills/unpublish/)** — take a published wrap (a kind and a year) down from wr4pped.dev, so its link stops working. Proves your identity the same way `publish` does and always asks before deleting anything. Invoke as `/wr4pped:unpublish`.
 
 ## Usage
 
@@ -15,7 +16,7 @@ There are two ways to install this, depending on what you want.
 
 ### Option A: install the plugin (recommended)
 
-This gets you the full plugin experience, including the `/wr4pped:github` and `/wr4pped:publish` slash commands. In a Claude Code session:
+This gets you the full plugin experience, including the `/wr4pped:github`, `/wr4pped:publish` and `/wr4pped:unpublish` slash commands. In a Claude Code session:
 
 ```
 /plugin marketplace add DrewAPicture/wr4pped
@@ -27,18 +28,20 @@ Then, in Claude Code:
 ```
 /wr4pped:github [year]
 /wr4pped:publish [kind] [year]
+/wr4pped:unpublish [kind] [year]
 ```
 
 ### Option B: install just a skill with `npx skills`
 
-[`npx skills`](https://github.com/vercel-labs/skills) doesn't know about plugins — it only discovers and installs individual skills. This repo has two skills, `github` and `publish`, so this works too:
+[`npx skills`](https://github.com/vercel-labs/skills) doesn't know about plugins — it only discovers and installs individual skills. This repo has three skills, `github`, `publish` and `unpublish`, so this works too:
 
 ```bash
 npx skills add DrewAPicture/wr4pped --skill github
 npx skills add DrewAPicture/wr4pped --skill publish
+npx skills add DrewAPicture/wr4pped --skill unpublish
 ```
 
-`publish` publishes the `github` skill's output, so install `github` too if you install `publish` this way.
+`publish` publishes the `github` skill's output, so install `github` too if you install `publish` this way. `unpublish` uses `publish`'s code, so install `publish` alongside it.
 
 With this path, invoke a skill however `npx skills` surfaces installed skills for your setup (not as `/wr4pped:github`/`/wr4pped:publish`, since that slash-command form only exists for plugins installed via Option A).
 
