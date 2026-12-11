@@ -87,7 +87,7 @@ Act on the `result:` line:
 
 - `unpublished` → go to Step 6.
 - `not_published` → `wr4pped.dev` has no wrap of that kind and year for this account (the printed message says so). Nothing was deleted. Go to Step 6 anyway: the local record of a publish is stale.
-- `not_deployed` → this deployment of `wr4pped.dev` doesn't support unpublishing from the skill yet. Tell the user to try again later; stop.
+- `not_deployed` → this deployment of `wr4pped.dev` doesn't support unpublishing from the skill yet (it answered `404` with a non-JSON page, or answered the challenge without an `action`). Tell the user to try again later; stop.
 - `network_error` printed by the `unpublish:` step → `curl` failed or timed out after the request may have reached `wr4pped.dev`, so the wrap may already be gone. Re-run Step 5 once (unpublishing twice is safe: the second run reports `not_published`) and act on that run's result; if it's `network_error` again, handle it as below.
 - `network_error` from an earlier step, `gist_create_failed`, `login_mismatch` → handle them as `/wr4pped:publish` does for the same results; stop.
 - `challenge_failed`, `verify_failed`, `unpublish_failed` → act on the printed HTTP status and error code, per Error Handling below. Never report a generic failure. One exception: `unpublish: HTTP 200, response: …` means `wr4pped.dev` accepted the request but answered in an unexpected shape, so the wrap may well be gone: tell the user to open the link (from Step 4, if there was one) to check, and stop without changing the local record.

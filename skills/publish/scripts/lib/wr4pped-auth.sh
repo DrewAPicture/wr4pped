@@ -94,6 +94,9 @@ w4_verify() {
   vfile=$(printf '%s' "$body" | jq -r '.verifyFile? // empty' 2>/dev/null)
   vcontent=$(printf '%s' "$body" | jq -r '.verifyContent? // empty' 2>/dev/null)
   body=
+  if [ -n "$ch" ] && [ -z "$vaction" ]; then
+    secret=; echo "challenge: HTTP 200 with no action: this wr4pped.dev deployment predates per-action challenges"; result=not_deployed; exit 0
+  fi
   if [ -z "$ch" ] || [ -z "$secret" ] || [ "$vaction" != "$w4_action" ] || [ "$vfile" != wr4pped-verify.txt ] || [ "$vcontent" != "wr4pped-verify:$w4_action:$ch" ]; then
     echo "challenge: HTTP 200, but not the expected challenge/secret/action/verifyFile/verifyContent"; result=challenge_failed; exit 0
   fi

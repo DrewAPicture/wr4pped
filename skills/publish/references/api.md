@@ -8,7 +8,7 @@ Base URL: `https://wr4pped.dev`. All endpoints are unauthenticated; bodies are J
 
 Identity is proved with a GitHub gist instead of a wr4pped.dev login or token: the server issues a challenge, the client puts it in a secret gist in the user's own account (via `gh`), and the server reads that gist from GitHub to learn who owns it. There are no bearer tokens, no `/device` page and no browser step.
 
-Every endpoint can also return `500 internal_error` on a server-side failure, and `429 rate_limited` (per IP) with a `Retry-After` header. A deployment that doesn't have these routes yet answers `404` with a non-JSON page (`Cannot POST …`).
+Every endpoint can also return `500 internal_error` on a server-side failure, and `429 rate_limited` (per IP) with a `Retry-After` header. A deployment that doesn't have these routes yet answers `404` with a non-JSON page (`Cannot POST …`), and one from before per-action challenges answers the challenge with no `action` field; the scripts report both as `not_deployed`.
 
 ## 1. `POST /api/wraps/challenge`
 

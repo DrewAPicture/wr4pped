@@ -114,7 +114,7 @@ gh api --hostname github.com -X DELETE gists/<id>
 Act on the `result:` line:
 
 - `published` → go to Step 6.
-- `not_deployed` → `wr4pped.dev` answered `404` with a non-JSON page ("Cannot POST …"): this deployment doesn't support publishing from the skill yet. Tell the user publishing isn't live on `wr4pped.dev` yet and to try again later; stop. Nothing was published.
+- `not_deployed` → `wr4pped.dev` answered `404` with a non-JSON page ("Cannot POST …"), or answered the challenge without an `action` (an older deployment): this deployment doesn't support publishing from the skill yet. Tell the user publishing isn't live on `wr4pped.dev` yet and to try again later; stop. Nothing was published.
 - `network_error` → `curl` couldn't reach `wr4pped.dev` or timed out (its message is printed). If `gh` works, it's `wr4pped.dev` that's unreachable; suggest retrying later and stop.
 - `gist_create_failed` → `gh` couldn't create the gist (its message is printed). A missing `gist` scope (a `403`/`404`, or a message mentioning the scope) → `gh auth refresh -h github.com -s gist`, then re-run; a GitHub rate limit → report the reset time (`gh api --hostname github.com rate_limit --jq .resources.core`); otherwise report `gh`'s message. Stop.
 - `login_mismatch` → `wr4pped.dev` verified the gist as belonging to a different login than Step 2's (e.g. the `gh` account changed while the skill was running). Nothing was published. Tell the user both logins and to check `gh auth status`; stop.
@@ -155,7 +155,7 @@ Errors from `wr4pped.dev` are `{"error": {"code", "message"}}`; report the `mess
 - **No `gist` scope** → `gh auth refresh -h github.com -s gist`, stop, let the user re-run (Step 2 or Step 5's `gist_create_failed`).
 - **`curl` or `jq` missing** → tell the user to install it, stop (Step 2).
 - **No internet / `gh` network failure** → surface the underlying error, suggest checking connectivity, stop. Don't retry in a tight loop.
-- **`404` with a non-JSON body ("Cannot POST")** → `result: not_deployed`: publishing isn't live on `wr4pped.dev` yet; stop.
+- **`404` with a non-JSON body ("Cannot POST"), or a challenge reply with no `action`** → `result: not_deployed`: publishing isn't live on `wr4pped.dev` yet; stop.
 - **`400 invalid_challenge`** (verify) → the challenge is unknown, expired (10 minutes), already used, out of verify attempts (the server allows 5 per challenge; one script run uses at most 2), or the secret didn't match. Re-run Step 5 once, which starts over with a fresh challenge; if it happens again, report it and stop.
 - **`404 gist_not_found`** (verify) → the server still couldn't read the gist after the script's one retry; a new gist can take a few seconds to show up on GitHub's API. Re-run Step 5 once (fresh challenge, fresh gist); if it happens again, report it and stop.
 - **`422 verification_failed`** (verify) → the gist didn't hold `wr4pped-verify.txt` with the expected content. The script creates it exactly as asked, so this points to a server or `gh` problem: report the message and stop; don't loop.
