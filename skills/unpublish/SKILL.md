@@ -1,6 +1,6 @@
 ---
 name: unpublish
-description: Take a published wr4pped wrap (a kind, such as github, and a year) down from wr4pped.dev, so its shareable link stops working. Proves the user's GitHub identity to wr4pped.dev the same way /wr4pped:publish does, with a short-lived secret gist created via the gh CLI (deleted straight afterwards), then asks wr4pped.dev to delete that wrap. Always confirms with the user first. Use when the user asks to "unpublish my wrapped", "take down my GitHub wrapped", "remove my wr4pped.dev page", or runs /wr4pped:unpublish [kind] [year].
+description: Take a published wr4pped wrap (a kind, such as github, and a year) down from wr4pped.dev, so its shareable link stops working. Proves the user's GitHub identity to wr4pped.dev the same way /wr4pped:publish does, with a short-lived secret gist created via the gh CLI (deleted straight afterwards), then asks wr4pped.dev to delete that wrap. Confirms with the user first, unless the invocation already says yes. Use when the user asks to "unpublish my wrapped", "take down my GitHub wrapped", "remove my wr4pped.dev page", or runs /wr4pped:unpublish [kind] [year].
 user-invocable: true
 argument-hint: "[kind] [year]"
 ---
@@ -88,7 +88,8 @@ Act on the `result:` line:
 - `unpublished` → go to Step 6.
 - `not_published` → `wr4pped.dev` has no wrap of that kind and year for this account (the printed message says so). Nothing was deleted. Go to Step 6 anyway: the local record of a publish is stale.
 - `not_deployed` → this deployment of `wr4pped.dev` doesn't support unpublishing from the skill yet. Tell the user to try again later; stop.
-- `network_error`, `gist_create_failed`, `login_mismatch` → handle them as `/wr4pped:publish` does for the same results; stop.
+- `network_error` printed by the `unpublish:` step → `curl` failed or timed out after the request may have reached `wr4pped.dev`, so the wrap may already be gone. Re-run Step 5 once (unpublishing twice is safe: the second run reports `not_published`) and act on that run's result; if it's `network_error` again, handle it as below.
+- `network_error` from an earlier step, `gist_create_failed`, `login_mismatch` → handle them as `/wr4pped:publish` does for the same results; stop.
 - `challenge_failed`, `verify_failed`, `unpublish_failed` → act on the printed HTTP status and error code, per Error Handling below. Never report a generic failure. One exception: `unpublish: HTTP 200, response: …` means `wr4pped.dev` accepted the request but answered in an unexpected shape, so the wrap may well be gone: tell the user to open the link (from Step 4, if there was one) to check, and stop without changing the local record.
 - `interrupted` → the script was stopped before it finished; the wrap may or may not have been deleted. Check for a stray verification gist as above. Re-run Step 5 if the user wants to continue (unpublishing twice is safe: the second run reports `not_published`).
 - `local_error` → `mktemp` failed (the disk or temp directory may be full). Nothing was sent; report it and stop.
@@ -124,6 +125,7 @@ Errors from `wr4pped.dev` are `{"error": {"code", "message"}}`; report the `mess
 - **`422 verification_failed`** (verify) → points to a server or `gh` problem: report the message and stop; don't loop.
 - **`502 github_unavailable`** (verify) → `wr4pped.dev` couldn't reach GitHub; suggest retrying later and stop.
 - **`401 invalid_code`** (unpublish) → the code expired (5 minutes) or was already used. Re-run Step 5 once; if it happens again, report it and stop.
+- **`400 invalid_request`** (challenge) → this deployment of `wr4pped.dev` doesn't accept the `unpublish` action yet: report the message, tell the user unpublishing from the skill isn't available yet, and stop.
 - **`400 invalid_request`** (unpublish) → most likely `wr4pped.dev` doesn't know the kind (the message says so): tell the user which kind was asked for and stop.
 - **`409 conflict`** (unpublish) → a publish or unpublish of the same wrap raced; the script already retried once. Re-run Step 5 once more; if it persists, suggest retrying later.
 - **`429 rate_limited`** (any step) → the script waits out a `Retry-After` of up to 60 seconds and retries once; if it still fails, tell the user how long to wait and stop.
