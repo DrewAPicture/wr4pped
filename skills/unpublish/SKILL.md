@@ -24,7 +24,9 @@ Extract the optional `[kind]` and `[year]` from the arguments, in either order: 
 test -f '<this skill's base directory>/../publish/scripts/lib/wr4pped-auth.sh' && echo ok
 ```
 
-If this prints nothing, tell the user this skill needs the `publish` skill installed alongside it (it ships in the plugin; with `npx skills`, run `npx skills add DrewAPicture/wr4pped --skill publish`), and stop.
+Then read the front matter of `<this skill's base directory>/../publish/SKILL.md`. It must have `name: publish` and a `description` that mentions `/wr4pped:publish`. With `npx skills` every installed skill is a sibling directory, so an unrelated skill named `publish` could sit there, and Step 5 runs its code: never run it unless it is wr4pped's.
+
+If the `test` printed nothing, or that `SKILL.md` is missing or isn't wr4pped's, tell the user this skill needs the `publish` skill installed alongside it (it ships in the plugin; with `npx skills`, run `npx skills add DrewAPicture/wr4pped --skill publish`), and stop.
 
 ## Step 3: Check tools, `gh` auth, and resolve identity
 
