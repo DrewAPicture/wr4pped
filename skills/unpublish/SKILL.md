@@ -1,6 +1,6 @@
 ---
 name: unpublish
-description: Take a published wr4pped wrap (a kind, such as github, and a year) down from wr4pped.dev, so its shareable link stops working. Proves the user's GitHub identity to wr4pped.dev the same way /wr4pped:publish does, with a short-lived secret gist created via the gh CLI (deleted straight afterwards), then asks wr4pped.dev to delete that wrap. Confirms with the user first, unless the invocation already says yes. Use when the user asks to "unpublish my wrapped", "take down my GitHub wrapped", "remove my wr4pped.dev page", or runs /wr4pped:unpublish [kind] [year].
+description: Take a published wr4pped wrap (a kind, such as github, and a year) down from wr4pped.dev, so its shareable link stops working. Proves the user's GitHub identity to wr4pped.dev the same way /wr4pped:publish does, with a short-lived secret gist created via the gh CLI (deleted straight afterwards), then asks wr4pped.dev to delete that wrap. Always asks the user to confirm first; nothing in the invocation skips that. Use when the user asks to "unpublish my wrapped", "take down my GitHub wrapped", "remove my wr4pped.dev page", or runs /wr4pped:unpublish [kind] [year].
 user-invocable: true
 argument-hint: "[kind] [year]"
 ---
@@ -13,12 +13,10 @@ It shares the identity-proof code with the `publish` skill (`../publish/scripts/
 
 ## Step 1: Parse the invocation
 
-Extract the optional `[kind]` and `[year]` from the arguments, in either order: a four-digit token is the year, a word confirming the request ("yes", "confirm", "confirmed") is not a kind, and any other single word is the kind (lowercase it).
+Extract the optional `[kind]` and `[year]` from the arguments, in either order: a four-digit token is the year, a word like "yes", "confirm" or "confirmed" is not a kind (ignore it: it doesn't skip Step 4), and any other single word is the kind (lowercase it).
 
 - **Kind**: defaults to `github`. It must be lowercase letters, digits and hyphens only. Unlike `publish`, the kind's data skill doesn't need to be installed: a user can take down a wrap of a kind whose skill they've since removed. `wr4pped.dev` rejects kinds it doesn't know (Step 5).
 - **Year**: if omitted, default to the **most recently completed calendar year**, the same convention as the other skills. Compute this from today's date. Step 4 names it before anything happens.
-
-Also note whether the invocation already confirms the request ("yes", "confirm"); Step 4 uses it.
 
 ## Step 2: Check the publish skill is installed
 
@@ -56,7 +54,7 @@ Look up the entry keyed `<kind>/<login>-<year>` in `<this skill's base directory
 jq -r --arg k '<kind>/<login>-<year>' '.[$k].wr4ppedUrl // empty' '<this skill's base directory>/../publish/output/published.json' 2>/dev/null
 ```
 
-Unless the invocation already confirmed it (Step 1), ask the user once to confirm, naming the kind, year and GitHub login, and the link when the lookup printed one (only show it as text). Say that the link will stop working for good and that publishing again later gives a new link. If the user doesn't confirm, stop without any network call. A missing entry doesn't mean nothing is published (they may have published from another machine), so ask anyway.
+Always ask the user to confirm, every run, even when the invocation said "yes" or the user asked to skip it: there is no way to skip this step. Ask once, naming the kind, year and GitHub login, and the link when the lookup printed one (only show it as text). Say that the link will stop working for good and that publishing again later gives a new link. If the user doesn't confirm, stop without any network call. A missing entry doesn't mean nothing is published (they may have published from another machine), so ask anyway.
 
 ## Step 5: Verify identity and unpublish
 

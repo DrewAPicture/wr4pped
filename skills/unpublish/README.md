@@ -12,7 +12,7 @@ This skill is part of the `wr4pped` Claude Code plugin — see the repo root [RE
 /wr4pped:unpublish [kind] [year]
 ```
 
-Both are optional and can come in either order. `kind` defaults to `github`, and `year` to the most recently completed calendar year. The skill asks you to confirm before taking anything down, unless the invocation already says so (`/wr4pped:unpublish github 2025 yes`).
+Both are optional and can come in either order. `kind` defaults to `github`, and `year` to the most recently completed calendar year. The skill always asks you to confirm before taking anything down.
 
 ## What happens
 
