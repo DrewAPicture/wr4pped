@@ -1,5 +1,3 @@
-<!-- Sourced in part from .claude/skills/review-loop/SKILL.md -->
-
 There is no build, test suite, linter config or CI. Checks are manual.
 
 | Task | Command or method |

@@ -1,5 +1,3 @@
-<!-- Sourced in part from skills/publish/references/api.md -->
-
 ```mermaid
 graph LR
   github[github skill] -->|gh api| GH[GitHub]

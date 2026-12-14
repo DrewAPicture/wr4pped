@@ -1,5 +1,3 @@
-<!-- Sourced in part from README.md and skills/*/README.md -->
-
 Claude Code plugin `wr4pped`. No package manifest, build step or installed dependencies.
 
 | Area | What is used |
