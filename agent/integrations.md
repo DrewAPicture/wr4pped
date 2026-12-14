@@ -1,8 +1,3 @@
----
-purpose: GitHub and wr4pped.dev connections; load when touching data fetching, auth or publishing
-date: 2026-12-14
-generated-by: gdc:analyze-repo
----
 <!-- Sourced in part from skills/publish/references/api.md -->
 
 ```mermaid

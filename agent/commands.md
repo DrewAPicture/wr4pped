@@ -1,8 +1,3 @@
----
-purpose: Manual checks and run commands; load before running or verifying anything
-date: 2026-12-14
-generated-by: gdc:analyze-repo
----
 <!-- Sourced in part from .claude/skills/review-loop/SKILL.md -->
 
 There is no build, test suite, linter config or CI. Checks are manual.

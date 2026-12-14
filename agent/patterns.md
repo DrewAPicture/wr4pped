@@ -1,9 +1,3 @@
----
-purpose: Project-specific conventions; load before editing skills, scripts or templates
-date: 2026-12-14
-generated-by: gdc:analyze-repo
----
-
 **Scripts live outside `SKILL.md`**, because Claude Code substitutes `$0`-`$9` and `$ARGUMENTS`
 there (`skills/publish/scripts/lib/wr4pped-auth.sh:10`). Secrets reach `jq` by environment, not argv:
 `creq=$(W4_A=$w4_action jq -nc '{action: env.W4_A}')` (`wr4pped-auth.sh:87`)

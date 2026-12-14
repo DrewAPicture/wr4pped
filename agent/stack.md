@@ -1,8 +1,3 @@
----
-purpose: Languages, runtime tools and architecture; load when starting any task
-date: 2026-12-14
-generated-by: gdc:analyze-repo
----
 <!-- Sourced in part from README.md and skills/*/README.md -->
 
 Claude Code plugin `wr4pped`. No package manifest, build step or installed dependencies.

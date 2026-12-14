@@ -1,9 +1,3 @@
----
-purpose: Directory layout and where new code goes; load when navigating or adding files
-date: 2026-12-14
-generated-by: gdc:analyze-repo
----
-
 | Path | Contents |
 |------|----------|
 | `.claude-plugin/` | `plugin.json`, `marketplace.json` |
