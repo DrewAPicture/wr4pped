@@ -2,7 +2,7 @@
 
 Your GitHub stats wrapped, in a dashboard with a random theme!
 
-Pulls a full year of your own GitHub activity — commits, lines changed, PRs, reviews, languages, streaks, and more — and turns it into a shareable, interactive dashboard. Every run picks a random theme: a *Hackers* (1995) terminal, a neon arcade cabinet, a New Year's Eve celebration (confetti included), an intentionally-garish 90s Geocities homepage, or GitHub's own native dark mode.
+Pulls a full year of your own GitHub activity — commits, lines changed, PRs, reviews, languages, streaks, and more — and turns it into a shareable, interactive dashboard. Every run picks one of ten themes at random: a *Hackers* (1995) terminal, a neon arcade cabinet, a New Year's Eve celebration (confetti included), an intentionally-garish 90s Geocities homepage, GitHub's own native dark mode, a mid-2000s social profile, a plain classified-ads listing, an old link-aggregator front page, a 1997 starfield homepage, or a neon light-grid.
 
 ## Usage
 
