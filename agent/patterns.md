@@ -13,6 +13,7 @@ strings); templates map IDs to labels, e.g. `'wlb-warrior': 'WLB WARRIOR'`
 
 **Templates are filled by substitution, not regenerated** (`skills/github/SKILL.md:304`):
 `<script type="application/json" id="wrapped-data">__DATA__</script>`
-`wr4ppedNormalize()` is identical in all eleven (canonical copy in wr4pped-web); the rest of each
-script differs by theme, so a structural change is applied file by file.
+`wr4ppedNormalize()` is copied into every template from one canonical copy in wr4pped-web (the
+other ten don't yet have pizza's averages rounding); the rest of each script differs by theme,
+so a structural change is applied file by file.
 Templates use no inline event handlers (nonce CSP on wr4pped.dev) and fit phone width (`SKILL.md:345`).
