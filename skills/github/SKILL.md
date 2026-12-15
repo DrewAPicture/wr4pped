@@ -422,7 +422,7 @@ The next six are style homages to recognizable corners of the old web and film. 
 
 **`references/templates/pizza.html`** — mid-90s online pizza-ordering page:
 - Palette: royal-blue desktop, a navy title bar and grey bevelled toolbar (early-90s browser window), a lavender page, an orange-to-red banner, royal-blue option panels (`#1c2bb3`) with yellow-green serif headings, red X checkmarks, and a black order box in yellow monospace. "Fraunces" (Google Font) for headings, a rounded sans for body text, Courier for the order box.
-- Layout: banner with a drawn CSS/SVG pizza slice, then two columns. Left: the badges as "Select a ..." option panels listing every tier with a checkbox column, the current tier checked. Right: bevelled tab buttons over blue menu panels where every stat is a checked menu item and total contributions is the headline line. The Code tab's languages are the "Toppings": a pie of the top five plus a checked list. Bookends and the largest commit fill a "delivery details" form framed by slices. The toolbar, "Send Order Now!" and "Done" buttons are decorative.
+- Layout: banner titled "Wr4pped.Net" with a drawn CSS/SVG pizza slice, then two columns. Left: the badges as "Select a ..." option panels listing every tier with a checkbox column, the current tier checked. Right: bevelled tab buttons over blue menu panels where every stat is a checked menu item and total contributions is the headline line. The Code tab's languages are the "Toppings": a pie of the top five plus a checked list. Bookends and the largest commit fill a "delivery details" form framed by slices. The toolbar, "Send Order Now!" and "Done" buttons are decorative.
 - Empty state: "No orders yet".
 - Sign-off (Step 9): "Your order is on its way!"
 
