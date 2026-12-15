@@ -191,7 +191,7 @@ From 3a's `contributionCalendar.weeks[].contributionDays[]` array (flatten to on
 - **Most active month**: sum by month parsed from `date`.
 - **Active days**: count of days with `contributionCount > 0`.
 - **Active weeks**: count of the 52 calendar weeks with at least one day where `contributionCount > 0`.
-- **Weekly averages**: `totalContributions / 52` (all-weeks average) and `totalContributions / activeWeeks` (active-weeks average) — present both; the active-weeks figure is the more honest "real pace" number since it doesn't get diluted by vacations/quiet stretches. Round both to one decimal.
+- **Weekly averages**: `totalContributions / 52` (all-weeks average) and `totalContributions / activeWeeks` (active-weeks average) — present both; the active-weeks figure is the more honest "real pace" number since it doesn't get diluted by vacations/quiet stretches.
 - **Weekend ratio**: (sum of `contributionCount` where `weekday` is 0 or 6) ÷ `totalContributions`, as a percentage.
   - **Work-life-balance badge**, derived from that ratio — four tiers, every ratio lands in exactly one, no `null` case:
     - `0–5%` → `"WLB WARRIOR"`
@@ -218,7 +218,7 @@ From 3b + 3c:
 - **Lines added / removed**: sums from 3c.
 - **Net lines**: `linesAdded - linesRemoved`.
 - **Deletion ratio**: `linesRemoved / (linesAdded + linesRemoved)`, as a percentage — how much of the user's changed code was cleanup/removal rather than addition.
-- **Average commit size**: `(linesAdded + linesRemoved) / commits`, rounded to one decimal.
+- **Average commit size**: `(linesAdded + linesRemoved) / commits`.
 - **Divide-by-zero guard for every ratio in this step**: when a denominator is 0 (no 3c commits, no changed lines, no active days, no PRs), write `0` for that ratio. The commit count comes only from 3c, so it can be 0 even when 3b's search found commits (every 3b repo deleted, inaccessible, or with commits only off the default branch). Never write `NaN`, `Infinity` or `null`: Python's `json.dumps` writes `NaN`, which isn't valid JSON, and wr4pped.dev rejects a blob whose averages aren't numbers.
 - **Biggest single commit**: the one commit (across all of 3c's `nodes`) with the highest `additions + deletions`; keep just the two numbers — no repo name (see Step 5's "no repo/org names" note).
 - **PRs opened**, **issues opened**, **reviews given (approx.)**, **PRs merged**, **issues closed**: `.total_count` from the five issue-search queries in 3b. PRs merged counts the user's own PRs merged during the year (whenever they were opened); issues closed counts issues the user opened that were closed during the year, by anyone (the search API can't tell who closed them). Write them as `totals.pullRequestsMerged` and `totals.issuesClosed`.
@@ -229,7 +229,7 @@ From 3b + 3c:
 - **Cleanup commits** (`totals.cleanupCommits`): count of 3c commit nodes whose `deletions > additions`, across every repo/page — commits that left the codebase smaller than they found it. Merge commits usually report 0/0 and so never count.
 - **Repos per active week** (`averages.reposPerActiveWeek`) and **most repos in one week** (`totals.peakWeekRepos`): bucket every 3c commit node by week using its `committedDate`, converted to the user's `timeZone` (Step 5) and keyed by the Sunday that starts its week (the same Sunday-start weeks as 3a's calendar). For each week, count the distinct repos with at least one commit. `reposPerActiveWeek` is the mean of those counts over weeks with at least one commit, rounded to one decimal; `peakWeekRepos` is the largest count. Both are 0 when there are no 3c commits. Repo names are only used for the count and never written.
 - **Drive-by repos** (`totals.driveByRepos`): count of repos whose 3c `totalCount` is exactly 1 — repos that got a single commit from the user this year. Write 0 when there are none; the dashboard hides the tile at 0.
-- **Code velocity**: `(linesAdded + linesRemoved) / activeDays` (from `totals.activeDays`, computed in the calendar section above) — lines of code changed per day actually worked, a more code-shaped pace metric than a repo/account count. Round it to one decimal.
+- **Code velocity**: `(linesAdded + linesRemoved) / activeDays` (from `totals.activeDays`, computed in the calendar section above) — lines of code changed per day actually worked, a more code-shaped pace metric than a repo/account count.
 
 From 3d:
 
