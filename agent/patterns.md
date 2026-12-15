@@ -11,8 +11,8 @@ Values are numbers, booleans, timestamps or enum IDs (login, time zone and langu
 strings); templates map IDs to labels, e.g. `'wlb-warrior': 'WLB WARRIOR'`
 (`skills/github/references/templates/github.html:357`).
 
-**Templates are filled by substitution, not regenerated** (`skills/github/SKILL.md:303`):
+**Templates are filled by substitution, not regenerated** (`skills/github/SKILL.md:304`):
 `<script type="application/json" id="wrapped-data">__DATA__</script>`
-`wr4ppedNormalize()` is identical in all ten (canonical copy in wr4pped-web); the rest of each
+`wr4ppedNormalize()` is identical in all eleven (canonical copy in wr4pped-web); the rest of each
 script differs by theme, so a structural change is applied file by file.
-Templates use no inline event handlers (nonce CSP on wr4pped.dev) and fit phone width (`SKILL.md:344`).
+Templates use no inline event handlers (nonce CSP on wr4pped.dev) and fit phone width (`SKILL.md:345`).

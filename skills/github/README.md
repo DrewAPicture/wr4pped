@@ -2,7 +2,7 @@
 
 Your GitHub stats wrapped, in a dashboard with a random theme!
 
-Pulls a full year of your own GitHub activity — commits, lines changed, PRs, reviews, languages, streaks, and more — and turns it into a shareable, interactive dashboard. Every run picks one of ten themes at random: a *Hackers* (1995) terminal, a neon arcade cabinet, a New Year's Eve celebration (confetti included), an intentionally-garish 90s Geocities homepage, GitHub's own native dark mode, a mid-2000s social profile, a plain classified-ads listing, an old link-aggregator front page, a 1997 starfield homepage, or a neon light-grid.
+Pulls a full year of your own GitHub activity — commits, lines changed, PRs, reviews, languages, streaks, and more — and turns it into a shareable, interactive dashboard. Every run picks one of eleven themes at random: a *Hackers* (1995) terminal, a neon arcade cabinet, a New Year's Eve celebration (confetti included), an intentionally-garish 90s Geocities homepage, GitHub's own native dark mode, a mid-2000s social profile, a plain classified-ads listing, an old link-aggregator front page, a 1997 starfield homepage, a neon light-grid, or a mid-90s pizza-ordering page.
 
 ## Usage
 
@@ -21,7 +21,7 @@ Once installed, invoke it in Claude Code as:
 - **Real numbers, not GitHub's public-profile estimate.** This skill pulls private-repo activity you can actually see, instead of the masked/undercounted totals GitHub shows on a public contribution graph.
 - **A full year, accurately.** Every API call is paginated to completion — no sampling, no early cutoffs, even when that means more requests.
 - **No repo or org names in the output.** Every stat is aggregated (counts, line totals, language weights) with nothing identifying a specific repository ever written into the data or shown on the dashboard.
-- **Ten themes, picked at random each run** — see `references/templates/` for all ten, fully self-contained HTML files.
+- **Eleven themes, picked at random each run** — see `references/templates/` for all eleven, fully self-contained HTML files.
 - **A top-five language breakdown**, work-life-balance, schedule and account-age badges, a contribution heatmap, and more.
 
 ## Layout
@@ -31,7 +31,7 @@ skills/github/
 ├── SKILL.md                     the skill definition Claude Code reads
 ├── references/
 │   ├── example.json              the data schema, documented with placeholder values
-│   └── templates/                the ten themed dashboard templates
+│   └── templates/                the eleven themed dashboard templates
 └── output/                       generated per-run data (gitignored, not committed)
 ```
 

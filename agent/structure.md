@@ -2,7 +2,7 @@
 |------|----------|
 | `.claude-plugin/` | `plugin.json`, `marketplace.json` |
 | `.claude/skills/review-loop/` | Maintainer-only PR review and merge process; outside the shipped `skills/` |
-| `skills/github/` | `SKILL.md`, `references/example.json`, `references/templates/` (ten themes) |
+| `skills/github/` | `SKILL.md`, `references/example.json`, `references/templates/` (eleven themes) |
 | `skills/publish/` | `SKILL.md`, `scripts/publish.sh`, `scripts/lib/wr4pped-auth.sh`, `references/api.md` |
 | `skills/unpublish/` | `SKILL.md`, `scripts/unpublish.sh` |
 | `skills/*/output/` | Per-user generated data; only its `README.md` is committed |
