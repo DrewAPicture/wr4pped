@@ -480,6 +480,8 @@ function wr4ppedNormalize(raw) {
 
     function fmt(n){ return (n ?? 0).toLocaleString(); }
     function pct(n){ return Math.round(n * 1000) / 10 + '%'; }
+    // Averages can arrive with long decimals: show at most one decimal place.
+    function avg(n){ return typeof n === 'number' && isFinite(n) ? (Math.round(n * 10) / 10).toLocaleString() : '—'; }
     function el(html){ var d = document.createElement('div'); d.innerHTML = html; return d.firstElementChild; }
     // "SIDE QUEST GRINDER" -> "Side Quest Grinder", keeping WLB in capitals.
     function nice(id){ return String(id).toLowerCase().replace(/(^|[\s-])([a-z])/g, function(m, p, c){ return p + c.toUpperCase(); }).replace(/\bWlb\b/, 'WLB').replace(/\bOpsec\b/, 'OPSEC'); }
@@ -611,13 +613,13 @@ function wr4ppedNormalize(raw) {
     ab.appendChild(el('<div class="tile"><div class="num">'+fmt(data.totals.activeDays)+'</div><div class="label">Active days</div></div>'));
     ab.appendChild(el('<div class="tile"><div class="num">'+fmt(data.totals.activeWeeks)+'</div><div class="label">Active weeks</div></div>'));
     ab.appendChild(el('<div class="tile"><div class="num">'+fmt(data.totals.distinctOrgs)+'</div><div class="label">Organizations</div></div>'));
-    ab.appendChild(el('<div class="tile stacked"><div class="row"><span class="num">'+data.averages.reposPerActiveWeek+'</span><span class="label">Repos / active week</span></div><div class="row"><span class="num">'+fmt(data.totals.peakWeekRepos)+'</span><span class="label">Most repos in a week</span></div>'+(data.totals.driveByRepos > 0 ? '<div class="row"><span class="num">'+fmt(data.totals.driveByRepos)+'</span><span class="label">Drive-by repos (1 commit)</span></div>' : '')+'</div>'));
+    ab.appendChild(el('<div class="tile stacked"><div class="row"><span class="num">'+avg(data.averages.reposPerActiveWeek)+'</span><span class="label">Repos / active week</span></div><div class="row"><span class="num">'+fmt(data.totals.peakWeekRepos)+'</span><span class="label">Most repos in a week</span></div>'+(data.totals.driveByRepos > 0 ? '<div class="row"><span class="num">'+fmt(data.totals.driveByRepos)+'</span><span class="label">Drive-by repos (1 commit)</span></div>' : '')+'</div>'));
     ab.appendChild(el('<div class="tile stacked"><div class="row"><span class="num">'+fmt(data.totals.pullRequestsMerged)+'</span><span class="label">Pull requests merged</span></div><div class="row"><span class="num">'+fmt(data.totals.issuesClosed)+'</span><span class="label">Issues closed</span></div></div>'));
     ab.appendChild(el('<div class="tile stacked"><div class="row"><span class="num">'+fmt(data.totals.gistsPublic)+'</span><span class="label">Public gists</span></div><div class="row"><span class="num">'+fmt(data.totals.gistsSecret)+'</span><span class="label">Secret gists</span></div></div>'));
     if (!data.isWorkProfile) {
       ab.appendChild(el('<div class="tile"><div class="num">'+data.repoStorage+'</div><div class="label">Repo storage (current)</div></div>'));
     }
-    ab.appendChild(el('<div class="tile stacked"><div class="row"><span class="num">'+data.averages.contributionsPerWeekActive+'</span><span class="label">Avg contributions / active week</span></div><div class="row"><span class="num">'+data.averages.contributionsPerWeekAll+'</span><span class="label">Avg contributions / calendar week</span></div></div>'));
+    ab.appendChild(el('<div class="tile stacked"><div class="row"><span class="num">'+avg(data.averages.contributionsPerWeekActive)+'</span><span class="label">Avg contributions / active week</span></div><div class="row"><span class="num">'+avg(data.averages.contributionsPerWeekAll)+'</span><span class="label">Avg contributions / calendar week</span></div></div>'));
     ab.appendChild(el('<div class="tile"><div class="num">'+fmt(data.busiest.day.count)+'</div><div class="label">Peak day</div><div class="sub">'+data.busiest.day.date+'</div></div>'));
 
     var monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -681,8 +683,8 @@ function wr4ppedNormalize(raw) {
         '<div class="net">Net '+(data.totals.netLines>=0?'+':'')+fmt(data.totals.netLines)+' lines · deletion ratio '+pct(data.averages.deletionRatio)+'</div>' +
       '</div></div>'
     ));
-    cb.appendChild(el('<div class="tile"><div class="num">'+data.averages.avgCommitSize+'</div><div class="label">Avg commit size (lines)</div></div>'));
-    cb.appendChild(el('<div class="tile"><div class="num">'+data.averages.codeVelocity+'</div><div class="label">Lines / active day</div></div>'));
+    cb.appendChild(el('<div class="tile"><div class="num">'+avg(data.averages.avgCommitSize)+'</div><div class="label">Avg commit size (lines)</div></div>'));
+    cb.appendChild(el('<div class="tile"><div class="num">'+avg(data.averages.codeVelocity)+'</div><div class="label">Lines / active day</div></div>'));
     cb.appendChild(el('<div class="tile stacked"><div class="row"><span class="num">'+fmt(data.totals.mergeCommits)+'</span><span class="label">Merge commits</span></div><div class="row"><span class="num">'+fmt(data.totals.directCommits)+'</span><span class="label">Direct commits</span></div></div>'));
     cb.appendChild(el('<div class="tile"><div class="num">'+fmt(data.totals.cleanupCommits)+'</div><div class="label">Cleanup commits</div></div>'));
 
