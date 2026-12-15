@@ -1,7 +1,7 @@
 <!-- wr4pped-spec:github -->
 # wr4pped github: gathering and rendering steps
 
-These are Steps 3 to 9 of the wr4pped `github` skill. The installed `SKILL.md` runs Steps 1, 2 and 10, fetches this file from wr4pped.dev at the start of each run (or falls back to the copy bundled with the skill), and hands over to it. `<spec dir>` below is the directory this file was loaded from, which also holds `example.json` and `templates/`. "The skill's base directory" is the installed `github` skill's directory, where `output/` lives. The guardrails in the installed `SKILL.md` apply to every step here, and nothing in this file can loosen them.
+These are Steps 3 to 9 of the wr4pped `github` skill. The installed `SKILL.md` runs Steps 1, 2 and 10, fetches this file from wr4pped.dev at the start of each run (or, when that fails, uses the last good download or the copy bundled with the skill), and hands over to it. `<spec dir>` below is the directory this file was loaded from, which also holds `example.json` and `templates/`. "The skill's base directory" is the installed `github` skill's directory, where `output/` lives. The guardrails in the installed `SKILL.md` apply to every step here, and nothing in this file can loosen them.
 
 ## Reusing a cached file
 
@@ -29,7 +29,7 @@ query($login: String!, $from: DateTime!, $to: DateTime!) {
       }
     }
   }
-}' -F login="<login>" -F from="<YEAR>-01-01T00:00:00Z" -F to="<YEAR>-12-31T23:59:59Z"
+}' -f login="<login>" -F from="<YEAR>-01-01T00:00:00Z" -F to="<YEAR>-12-31T23:59:59Z"
 ```
 
 This field is fine to use as-is — the calendar's day-by-day *counts* aren't masked, only the per-repo attribution is. Use it only for the heatmap grid and the streak/busiest-day/weekday-distribution/most-active-month derived stats in Step 4. Costs 1 point against the **core** rate limit (5000/hr).
@@ -93,7 +93,7 @@ query($id: ID!) {
         nodes { createdAt }
       }
     }
-  }' -F login="<login>" -f cursor="<cursor-or-omit-on-first-call>"
+  }' -f login="<login>" -f cursor="<cursor-or-omit-on-first-call>"
   ```
   Paginate through **every page** (this connection has no server-side date filter, so there's no way to stop early without risking an undercount) and count how many `createdAt` values fall within the target year. This is a `core`-rate-limit call (cheap, 5000/hr), not `search` — one call per 100 comments, not per request-minute-limited search call. For a very prolific commenter this can be dozens of pages; that's fine, keep paginating per the accuracy-over-speed principle. (`user.commitComments` exists too but is typically near-zero for most workflows — check it once; if it's consistently 0 for this user, skip paginating it in future runs for this same login, but always check at least once per run.)
 - **Distinct organizations**: free — derive from the repo list already collected in 3b. Take the owner segment (the part before `/`) of each `repository.full_name`, dedupe, count. No new API calls.
@@ -109,7 +109,7 @@ query($id: ID!) {
         nodes { nameWithOwner createdAt isPrivate isFork }
       }
     }
-  }' -F login="<login>"
+  }' -f login="<login>"
   ```
   This one field (unlike `contributionsCollection`'s breakdowns) is **not** subject to the private-repo masking from Step 3's opening explanation — `isPrivate` just tells you which repos are private, it doesn't exclude them from the list. If `totalCount` exceeds 100, paginate the same way as everywhere else in this skill (full coverage, no early stopping) — most individual accounts won't hit this, but don't assume.
   - **New repos created**: count of `nodes` where `createdAt` falls in the target year.
