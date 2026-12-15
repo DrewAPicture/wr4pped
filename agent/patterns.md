@@ -21,5 +21,6 @@ Templates use no inline event handlers (nonce CSP on wr4pped.dev) and fit phone 
 `skills/github/scripts/fetch-spec.sh`; `skills/github/references/` is only the fallback.
 The canonical `steps.md`, `example.json` and templates live in wr4pped-web
 (`skill-spec/github/`, `templates/github/`). Change them there and copy them here unchanged.
-`SKILL.md` keeps the guardrails the downloaded steps can't override; changes to it need a plugin
+`fetch-spec.sh` only accepts a `steps.md` that has every section `SKILL.md` hands over to ("Reusing a cached
+file", Steps 3-9, `### 5a.`), so keep those headings stable in wr4pped-web. `SKILL.md` keeps the guardrails the downloaded steps can't override; changes to it need a plugin
 release, which users rarely install, so avoid them.

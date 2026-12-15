@@ -73,6 +73,12 @@ done < <(tail -n +2 "$stage/manifest.txt")
 [ -f "$stage/steps.md" ] && [ -f "$stage/example.json" ] || fallback "the download is missing steps.md or example.json"
 [ "$(head -n 1 "$stage/steps.md")" = "<!-- wr4pped-spec:github -->" ] || fallback "steps.md isn't a wr4pped github spec"
 ls "$stage/templates/"*.html >/dev/null 2>&1 || fallback "the download has no templates"
+# SKILL.md hands over to these sections by name, so a steps.md without any of them doesn't fit
+# this installed copy of the skill.
+for heading in '## Reusing a cached file' '## Step 3:' '## Step 4:' '## Step 5:' '### 5a.' \
+  '## Step 6:' '## Step 7:' '## Step 8:' '## Step 9:'; do
+  grep -qF -- "$heading" "$stage/steps.md" || fallback "steps.md doesn't have the sections this skill expects"
+done
 
 rm -f "$stage/manifest.txt"
 rm -rf "$cache.old"
