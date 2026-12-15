@@ -454,6 +454,13 @@ function wr4ppedNormalize(raw) {
     schedule: { id: (pick(SCHEDULE, sch.id) || ['', ''])[0], bucket: (pick(SCHEDULE, sch.id) || ['', ''])[1], share: sch.share || 0 },
     accountAge: { id: age[0], range: age[1] }
   };
+  // The themes print these averages as-is, so show them to one decimal.
+  var av = raw.averages || {};
+  out.averages = {};
+  Object.keys(av).forEach(function (k) { if (k !== '__proto__') out.averages[k] = av[k]; });
+  ['contributionsPerWeekAll', 'contributionsPerWeekActive', 'avgCommitSize', 'codeVelocity', 'reposPerActiveWeek'].forEach(function (k) {
+    out.averages[k] = typeof av[k] === 'number' ? Math.round(av[k] * 10) / 10 : 0;
+  });
   // GitHub reports disk usage in kilobytes; show it in the largest unit that keeps it >= 1.
   var kb = raw.totals && typeof raw.totals.repoStorageKb === 'number' ? raw.totals.repoStorageKb : 0;
   out.repoStorage = kb >= 1048576 ? (Math.round(kb / 104857.6) / 10) + ' GB'
@@ -498,29 +505,29 @@ function wr4ppedNormalize(raw) {
     // ---- badges -> "select a size" panels ----
     var badges = document.getElementById('badges');
     var wlbTiers = [
-      { name: 'WLB WARRIOR', range: '0 – 5%' },
-      { name: 'WEEKEND OPSEC', range: '5 – 10%' },
-      { name: 'SIDE QUEST GRINDER', range: '10 – 20%' },
-      { name: 'GLUTTON FOR PUNISHMENT', range: '20%+' }
+      { name: 'WLB WARRIOR', glyph: '🛡️', range: '0 – 5%' },
+      { name: 'WEEKEND OPSEC', glyph: '🥶', range: '5 – 10%' },
+      { name: 'SIDE QUEST GRINDER', glyph: '⚙️', range: '10 – 20%' },
+      { name: 'GLUTTON FOR PUNISHMENT', glyph: '😈', range: '20%+' }
     ];
     var scheduleTiers = [
-      { name: 'NIGHT OWL', range: '22:00 – 04:00 local' },
-      { name: 'EARLY BIRD', range: '05:00 – 09:00 local' },
-      { name: 'DAY BEE', range: 'everything else' }
+      { name: 'NIGHT OWL', glyph: '🦉', range: '22:00 – 04:00 local' },
+      { name: 'EARLY BIRD', glyph: '🐦', range: '05:00 – 09:00 local' },
+      { name: 'DAY BEE', glyph: '🐝', range: 'everything else' }
     ];
     var ageTiers = [
-      { name: 'NEWBORN', range: '0 – 1 yrs' },
-      { name: 'TODDLER', range: '2 – 5 yrs' },
-      { name: 'PRE-TEEN', range: '6 – 9 yrs' },
-      { name: 'ADOLESCENT', range: '10 – 13 yrs' },
-      { name: 'TEENAGER', range: '14 – 17 yrs' },
-      { name: 'ADULT', range: '18+ yrs' }
+      { name: 'NEWBORN', glyph: '🍼', range: '0 – 1 yrs' },
+      { name: 'TODDLER', glyph: '🧸', range: '2 – 5 yrs' },
+      { name: 'PRE-TEEN', glyph: '🎒', range: '6 – 9 yrs' },
+      { name: 'ADOLESCENT', glyph: '🛹', range: '10 – 13 yrs' },
+      { name: 'TEENAGER', glyph: '🎧', range: '14 – 17 yrs' },
+      { name: 'ADULT', glyph: '🎓', range: '18+ yrs' }
     ];
 
     function addBadge(title, tiers, currentId, meta, onClick){
       var rows = tiers.map(function(t){
         var on = t.name === currentId;
-        return '<div class="opt'+(on?' on':'')+'"><span class="t">'+nice(t.name)+' <small>('+t.range+')</small></span><span class="cb'+(on?' on':'')+'"></span></div>';
+        return '<div class="opt'+(on?' on':'')+'"><span class="t">'+t.glyph+' '+nice(t.name)+' <small>('+t.range+')</small></span><span class="cb'+(on?' on':'')+'"></span></div>';
       }).join('');
       var b = el('<div class="badge panel" tabindex="0" role="button"><div class="panel-head">'+title+'</div><div class="opts">'+rows+'</div><div class="meta">'+meta+'</div></div>');
       b.addEventListener('click', onClick);
@@ -558,7 +565,7 @@ function wr4ppedNormalize(raw) {
       tiers.forEach(function(t){
         var isCurrent = t.name === currentId;
         modalTiers.appendChild(el(
-          '<div class="tier-row'+(isCurrent?' current':'')+'"><span class="tier-name">'+nice(t.name)+'</span><span class="tier-range">'+t.range+'</span><span class="cb'+(isCurrent?' on':'')+'"></span></div>'
+          '<div class="tier-row'+(isCurrent?' current':'')+'"><span class="tier-name">'+t.glyph+' '+nice(t.name)+'</span><span class="tier-range">'+t.range+'</span><span class="cb'+(isCurrent?' on':'')+'"></span></div>'
         ));
       });
       overlay.hidden = false;
@@ -602,9 +609,9 @@ function wr4ppedNormalize(raw) {
     ob.appendChild(el('<div class="tile hero"><div class="num">'+fmt(data.totals.contributions)+'</div><div class="label">Contributions</div><div class="sub">across '+fmt(data.totals.distinctRepos)+' repositories</div></div>'));
     ob.appendChild(el('<div class="tile"><div class="num">'+fmt(data.totals.commits)+'</div><div class="label">Commits</div></div>'));
     ob.appendChild(el('<div class="tile"><div class="num">'+fmt(data.totals.pullRequestsOpened)+'</div><div class="label">Pull requests</div></div>'));
-    ob.appendChild(el('<div class="tile"><div class="num">'+fmt(data.totals.reviewsGiven)+'</div><div class="label">Reviews given</div></div>'));
-    ob.appendChild(el('<div class="tile"><div class="num">'+fmt(data.totals.comments)+'</div><div class="label">Comments left</div></div>'));
     ob.appendChild(el('<div class="tile"><div class="num">'+fmt(data.totals.reposForked)+'</div><div class="label">Repos forked</div></div>'));
+    ob.appendChild(el('<div class="tile"><div class="num">'+fmt(data.totals.comments)+'</div><div class="label">Comments left</div></div>'));
+    ob.appendChild(el('<div class="tile"><div class="num">'+fmt(data.totals.reviewsGiven)+'</div><div class="label">Reviews given</div></div>'));
 
     // ---- ACTIVITY tab ----
     var ab = document.getElementById('activity-bento');
