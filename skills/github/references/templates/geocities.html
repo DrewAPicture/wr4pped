@@ -516,6 +516,13 @@ function wr4ppedNormalize(raw) {
     schedule: { id: (pick(SCHEDULE, sch.id) || ['', ''])[0], bucket: (pick(SCHEDULE, sch.id) || ['', ''])[1], share: sch.share || 0 },
     accountAge: { id: age[0], range: age[1] }
   };
+  // The themes print these averages as-is, so show them to one decimal.
+  var av = raw.averages || {};
+  out.averages = {};
+  Object.keys(av).forEach(function (k) { if (k !== '__proto__') out.averages[k] = av[k]; });
+  ['contributionsPerWeekAll', 'contributionsPerWeekActive', 'avgCommitSize', 'codeVelocity', 'reposPerActiveWeek'].forEach(function (k) {
+    out.averages[k] = typeof av[k] === 'number' ? Math.round(av[k] * 10) / 10 : 0;
+  });
   // GitHub reports disk usage in kilobytes; show it in the largest unit that keeps it >= 1.
   var kb = raw.totals && typeof raw.totals.repoStorageKb === 'number' ? raw.totals.repoStorageKb : 0;
   out.repoStorage = kb >= 1048576 ? (Math.round(kb / 104857.6) / 10) + ' GB'
