@@ -6,13 +6,20 @@ there (`skills/publish/scripts/lib/wr4pped-auth.sh:10`). Secrets reach `jq` by e
 `exit 0`; the exit trap deletes the gist and prints `result: <outcome>` (usage errors exit 64).
 `[ "$http" = 200 ] || fail publish publish_failed` (`skills/publish/scripts/publish.sh:34`)
 
-**The data blob holds no free text and no repo or org names** (`skills/github/SKILL.md:254`, `:274`).
+**The data blob holds no free text and no repo or org names** (`skills/github/references/steps.md`, Step 5).
 Values are numbers, booleans, timestamps or enum IDs (login, time zone and language names are
 strings); templates map IDs to labels, e.g. `'wlb-warrior': 'WLB WARRIOR'`
 (`skills/github/references/templates/github.html:357`).
 
-**Templates are filled by substitution, not regenerated** (`skills/github/SKILL.md:303`):
+**Templates are filled by substitution, not regenerated** (`skills/github/references/steps.md`, Step 7):
 `<script type="application/json" id="wrapped-data">__DATA__</script>`
-`wr4ppedNormalize()` is identical in all ten (canonical copy in wr4pped-web); the rest of each
+`wr4ppedNormalize()` is identical in every template (canonical copy in wr4pped-web); the rest of each
 script differs by theme, so a structural change is applied file by file.
-Templates use no inline event handlers (nonce CSP on wr4pped.dev) and fit phone width (`SKILL.md:344`).
+Templates use no inline event handlers (nonce CSP on wr4pped.dev) and fit phone width (`steps.md`, Step 7).
+
+**Steps 3-9 of the github skill are downloaded every run** from wr4pped.dev by
+`skills/github/scripts/fetch-spec.sh`; `skills/github/references/` is only the fallback.
+The canonical `steps.md`, `example.json` and templates live in wr4pped-web
+(`skill-spec/github/`, `templates/github/`). Change them there and copy them here unchanged.
+`SKILL.md` keeps the guardrails the downloaded steps can't override; changes to it need a plugin
+release, which users rarely install, so avoid them.
