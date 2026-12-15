@@ -342,7 +342,7 @@ What's already built into all eleven templates (for reference/documentation — 
 - **Motion**: tasteful only — e.g. typewriter-in on the title, a brief flicker/glitch on load. No continuous looping animation that would be distracting if the tab stays open.
 - **Empty state** (zero contributions): if `totals.contributions` is 0, replace the stat tiles with an in-theme message (see per-theme copy below) rather than showing all-zero tiles or erroring.
 
-All eleven templates are single self-contained pages: inline CSS/JS, Google Fonts as the only external resource (stylesheets only), phone-width layout (no horizontal scroll), and no inline event handlers (wr4pped.dev serves them under a nonce CSP). Most are dark; classifieds, upvote and top8 are light on purpose. Keep any template edit within those rules.
+All eleven templates are single self-contained pages: inline CSS/JS, Google Fonts as the only external resource (stylesheets only), phone-width layout (no horizontal scroll), and no inline event handlers (wr4pped.dev serves them under a nonce CSP). Most are dark; classifieds, upvote, top8 and pizza are light on purpose. Keep any template edit within those rules.
 
 Also shared across all eleven templates: the Code tab closes with a language split bar, the same one-line bar + legend treatment as the weekday distribution. It shows the top five languages from `languages` by commit weight, with bar widths filling the bar and each legend entry giving that language's share of all commits. When there are more than five, the heading reads "Top 5 languages" with an "out of X total" subhead; otherwise just "Languages". There's no language badge or pie modal. (Pizza draws the same top five as a pie beside a checked list instead of a bar.)
 
