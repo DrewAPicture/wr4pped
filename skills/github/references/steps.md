@@ -58,7 +58,7 @@ gh api -X GET search/issues  -f q="reviewed-by:<login> type:pr updated:<YEAR>-01
 
 Aggregating total lines added/removed is doable and worth doing, but only if done as **batched, author-filtered commit history**, not one REST call per commit (`repos/{owner}/{repo}/commits/{sha}` for ~1000+ commits would blow through the core rate limit for no good reason and is far slower).
 
-For each repo discovered in 3b, pull the default branch's commit history filtered to this user's author ID and the year's date range, using GraphQL **aliases to batch several repos into one request**:
+For each repo discovered in 3b, pull the default branch's commit history filtered to this user's author ID (the GraphQL node `id` recorded in Step 2) and the year's date range, using GraphQL **aliases to batch several repos into one request**:
 
 ```
 gh api graphql -f query='
@@ -242,6 +242,7 @@ Include the Step 2b answer as a top-level `isWorkProfile` boolean, alongside `lo
 - `<spec dir>/templates/upvote.html` — old link-aggregator front page: folder tabs, a ranked list of stat "posts" with vote arrows, and a sidebar.
 - `<spec dir>/templates/cosmos.html` — quiet 1997 hand-written homepage on a black starfield: centered Times text, bevelled tables, orb bullets.
 - `<spec dir>/templates/grid.html` — 2010-style neon sci-fi grid: black glass panels edged in white-cyan light lines, orange accents, a perspective grid floor.
+- `<spec dir>/templates/pizza.html` — mid-90s online pizza-ordering page inside an early-90s browser window: orange banner with a drawn slice, royal-blue option panels with checkbox columns, languages as toppings on a pie.
 
 Every theme is a fully built, tested HTML file, and all of them read from the exact same data blob schema — there is no per-theme data difference, only presentation.
 
@@ -295,9 +296,9 @@ What's already built into every template (for reference/documentation — see th
 - **Motion**: tasteful only — e.g. typewriter-in on the title, a brief flicker/glitch on load. No continuous looping animation that would be distracting if the tab stays open.
 - **Empty state** (zero contributions): if `totals.contributions` is 0, replace the stat tiles with an in-theme message (see per-theme copy below) rather than showing all-zero tiles or erroring.
 
-All the templates are single self-contained pages: inline CSS/JS, Google Fonts as the only external resource (stylesheets only), phone-width layout (no horizontal scroll), and no inline event handlers (wr4pped.dev serves them under a nonce CSP). Most are dark; classifieds, upvote and top8 are light on purpose. Keep any template edit within those rules.
+All the templates are single self-contained pages: inline CSS/JS, Google Fonts as the only external resource (stylesheets only), phone-width layout (no horizontal scroll), and no inline event handlers (wr4pped.dev serves them under a nonce CSP). Most are dark; classifieds, upvote, top8 and pizza are light on purpose. Keep any template edit within those rules.
 
-Also shared across every template: the Code tab closes with a language split bar, the same one-line bar + legend treatment as the weekday distribution. It shows the top five languages from `languages` by commit weight, with bar widths filling the bar and each legend entry giving that language's share of all commits. When there are more than five, the heading reads "Top 5 languages" with an "out of X total" subhead; otherwise just "Languages". There's no language badge or pie modal.
+Also shared across every template: the Code tab closes with a language split bar, the same one-line bar + legend treatment as the weekday distribution. It shows the top five languages from `languages` by commit weight, with bar widths filling the bar and each legend entry giving that language's share of all commits. When there are more than five, the heading reads "Top 5 languages" with an "out of X total" subhead; otherwise just "Languages". There's no language badge or pie modal. The one exception is pizza, which shows the same top five as a pie beside a checked legend instead of the bar.
 
 ### Per-theme skin (what differs between the template files)
 
@@ -341,7 +342,7 @@ Also shared across every template: the Code tab closes with a language split bar
 - Empty state: a plain "No contributions were recorded for this year." — no themed flourish, consistent with the rest of this theme's restraint.
 - Sign-off (Step 9): "Your contribution graph, decoded." — still sentence-case, still understated.
 
-The next five are style homages to recognizable corners of the old web and film. They recreate a look with original CSS only: no real logos, mascots, artwork or copied site assets, and their names are neutral on purpose (they show publicly on wr4pped.dev). Keep it that way when editing them.
+The next six are style homages to recognizable corners of the old web and film. They recreate a look with original CSS only: no real logos, mascots, artwork or copied site assets, and their names are neutral on purpose (they show publicly on wr4pped.dev). Keep it that way when editing them.
 
 **`<spec dir>/templates/top8.html`** — mid-2000s social-network profile:
 - Palette: dark-blue top bar (`#003399`), light-blue nav, blue box headers (`#6699cc`), interests-table cells (`#b1d0f0` labels, `#d5e8fb` values), orange section bars (`#ffcc99`/`#ff6600`), on a glittery pink-striped "customized" background. Tiny Verdana throughout.
@@ -373,6 +374,12 @@ The next five are style homages to recognizable corners of the old web and film.
 - Banner headline: "Year on the grid". Empty state: "No signal".
 - Sign-off (Step 9): "End of transmission."
 
+**`<spec dir>/templates/pizza.html`** — mid-90s online pizza-ordering page:
+- Palette: royal-blue desk (`#2b3fd0`) around a grey bevelled browser window (navy `#000080` title bar, `#c0c0c0` toolbar), a lavender page (`#e7e1f1`), an orange-to-red banner with a drawn pizza slice, royal-blue option panels (`#1c2bb3`) with red-X checkboxes, and a black order box in yellow monospace. "Fraunces" (Google Font) for the banner and hero number, rounded sans for everything else.
+- Layout: badges are the "pick a size" panels, stat tiles are checked menu items, languages are the toppings (a pie plus a checked list), and the first/last commits and largest commit fill the "delivery details" form. The heatmap is the "Order Calendar".
+- Banner headline: "Wr4pped.Net™" with "Fresh-baked stats, delivered hot from cyberspace!". Empty state: "No orders yet … The oven is still warming up."
+- Sign-off (Step 9): "Your order is on its way!"
+
 ## Step 8: Save the dashboard locally
 
 Write the filled template from Step 7 to `<the skill's base directory>/output/<login>-<year>.html` — the same gitignored `output/` directory Step 5 writes the data blob to, never a relative `output/` under the current working directory — overwriting any earlier file for the same login and year. This file is the local copy of the dashboard: the user opens it in a browser.
@@ -381,5 +388,5 @@ Don't publish it anywhere else. In particular, don't create a Claude artifact (n
 
 ## Step 9: Report back
 
-Give the user the absolute path to the local HTML file (as a `file://` URL they can open) with a short sign-off in the chosen theme's voice (see the per-theme skin notes above — e.g. "4CC355 G24NT3D. STATS DECRYPTED. SESSION TERMINATED." for Hackers, "GAME OVER" for Arcade, "Here's to next year." for NYE, "★ THANKS FOR STOPPING BY ★" for Geocities, "Your contribution graph, decoded." for GitHub, "End of transmission." for Grid), and mention which theme was randomly picked so the user knows why the dashboard looks the way it does. Keep it brief — one or two lines, not a recap of every stat already on the dashboard.
+Give the user the absolute path to the local HTML file (as a `file://` URL they can open) with a short sign-off in the chosen theme's voice (see the per-theme skin notes above — e.g. "4CC355 G24NT3D. STATS DECRYPTED. SESSION TERMINATED." for Hackers, "GAME OVER" for Arcade, "Here's to next year." for NYE, "★ THANKS FOR STOPPING BY ★" for Geocities, "Your contribution graph, decoded." for GitHub, "End of transmission." for Grid, "Your order is on its way!" for Pizza), and mention which theme was randomly picked so the user knows why the dashboard looks the way it does. Keep it brief — one or two lines, not a recap of every stat already on the dashboard.
 
