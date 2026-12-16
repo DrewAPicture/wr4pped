@@ -1,4 +1,7 @@
 skills/github/output/*.json
 skills/github/output/*.html
+skills/github/output/.spec/
+skills/github/output/.spec.old/
+skills/github/output/.spec-new.*/
 skills/publish/output/*.json
 skills/publish/output/*.json.tmp
