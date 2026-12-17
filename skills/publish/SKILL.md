@@ -22,7 +22,7 @@ Extract the optional `[kind]` and `[year]` from the arguments, in either order: 
 
 Also note whether the user asked to publish again even if nothing changed ("republish", "publish anyway", "force"); Step 4 uses it.
 
-Also note whether the user asked about the name their wrap shows: to publish under an alias or change it ("use an alias", "change my alias", "publish as <name>"), or to go back to their GitHub login ("use my login", "drop my alias"). Step 4b uses it. Such a request also counts as asking to publish again.
+Also note whether the user asked about the name their wrap shows: to publish under an alias or change it ("use an alias", "change my alias", "publish as <name>"), or to go back to their GitHub login ("use my login", "drop my alias"). Step 4b uses it. Such a request also counts as asking to publish again. Its words, including the alias itself, are never the kind or the year (in "publish 2025 as night0wl" the kind is still the default).
 
 ## Step 2: Check tools, `gh` auth, and resolve identity
 
@@ -103,7 +103,7 @@ Ask with the AskUserQuestion tool, once:
 - Say in the question's text, in one or two sentences, that an alias hides their GitHub login and picture on the page, its preview image and the homepage, but someone who compares their activity with GitHub could still work out who they are; and that the alias applies to every year they've published.
 - Options:
   - "My GitHub login (@<login>)": Step 5 gets `-`. Say in its description that this also removes any alias the account already has on wr4pped.dev, for every year.
-  - "An alias": then ask for it in plain text (not another AskUserQuestion): 3 to 24 letters, digits, `-` or `_`, starting with a letter or digit. If they type their own GitHub login (in any case), that means the login choice: the script sends it as `-`. If what they type doesn't fit, say why and ask once more; if it still doesn't fit, use the login choice only if they say so, otherwise stop.
+  - "An alias": then ask for it in plain text (not another AskUserQuestion): 3 to 24 letters, digits, `-` or `_`, starting with a letter or digit. If they type their own GitHub login (in any case), that means the login choice whatever its length: the script sends it as `-`. Check that first, then the rules for anything else. If what they type doesn't fit, say why and ask once more; if it still doesn't fit, use the login choice only if they say so, otherwise stop.
   - "Keep my current name": Step 5 gets no name. Always offer it, also when it printed `none` (the account may already have an alias from another machine, or from before this skill's record was reset). Its description: the printed name when there is one, otherwise "whatever name wr4pped.dev already has: your login, unless you set an alias before".
 
 If the user already named an alias in the invocation ("publish as night0wl"), skip the question and use it, checking it against the same rules. A request to go back to the login skips it too, with `-`.
@@ -157,7 +157,7 @@ Act on the `result:` line:
 
 ## Step 6: Record the publish
 
-Only after `result: published`. The printed `url` is the shareable link (`https://wr4pped.dev/w/<id>`, where `<id>` is 8 random characters, so the link doesn't include the username; republishing the same kind and year keeps it; the script already prefixes `https://wr4pped.dev` to a bare path). Write the `<kind>/<login>-<year>` entry of `<this skill's base directory>/output/published.json`, keeping other entries:
+Only after `result: published` or `result: alias_ignored`. The printed `url` is the shareable link (`https://wr4pped.dev/w/<id>`, where `<id>` is 8 random characters, so the link doesn't include the username; republishing the same kind and year keeps it; the script already prefixes `https://wr4pped.dev` to a bare path). Write the `<kind>/<login>-<year>` entry of `<this skill's base directory>/output/published.json`, keeping other entries:
 
 ```
 mkdir -p '<this skill's base directory>/output'

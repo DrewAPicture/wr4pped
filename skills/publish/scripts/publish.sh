@@ -9,12 +9,13 @@
 if [ "$#" -ne 4 ] && [ "$#" -ne 5 ]; then echo "usage: <kind> <login> <year> <json-file> [<name>]"; exit 64; fi
 kind=$1; want=$2; year=$3; blobf=$4; name=${5-}; has_name=0
 if [ "$#" -eq 5 ]; then has_name=1; fi
-if [ "$has_name" = 1 ] && [ "$name" != - ] && ! [[ $name =~ ^[A-Za-z0-9][A-Za-z0-9_-]{2,23}$ ]]; then
-  echo "error: an alias must be 3 to 24 letters, digits, - or _, starting with a letter or digit"; exit 64
-fi
-# An alias equal to the login (ignoring case) means the login: the server stores no alias for it.
+# An alias equal to the login (ignoring case) means the login (checked first, since a
+# login can be shorter or longer than an alias may be): the server stores no alias for it.
 if [ "$has_name" = 1 ] && [ "$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]')" = "$(printf '%s' "$want" | tr '[:upper:]' '[:lower:]')" ]; then
   name=-
+fi
+if [ "$has_name" = 1 ] && [ "$name" != - ] && ! [[ $name =~ ^[A-Za-z0-9][A-Za-z0-9_-]{2,23}$ ]]; then
+  echo "error: an alias must be 3 to 24 letters, digits, - or _, starting with a letter or digit"; exit 64
 fi
 lib="$(dirname "$0")/lib/wr4pped-auth.sh"
 if [ ! -f "$lib" ]; then echo "error: $lib is missing; reinstall the publish skill"; exit 64; fi
