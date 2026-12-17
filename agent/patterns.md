@@ -1,10 +1,12 @@
 **Scripts live outside `SKILL.md`**, because Claude Code substitutes `$0`-`$9` and `$ARGUMENTS`
-there (`skills/publish/scripts/lib/wr4pped-auth.sh:10`). Secrets reach `jq` by environment, not argv:
-`creq=$(W4_A=$w4_action jq -nc '{action: env.W4_A}')` (`wr4pped-auth.sh:87`)
+there (`skills/publish/scripts/lib/wr4pped-auth.sh:15`). Secrets reach `jq` by environment, not argv:
+`creq=$(W4_A=$w4_action jq -nc '{action: env.W4_A}')` (`wr4pped-auth.sh:133`)
 
 **Script errors end in a result token** that the `SKILL.md` acts on. Scripts set `result` and
 `exit 0`; the exit trap deletes the gist and prints `result: <outcome>` (usage errors exit 64).
-`[ "$http" = 200 ] || fail publish publish_failed` (`skills/publish/scripts/publish.sh:34`)
+`[ "$http" = 200 ] || fail publish publish_failed` (`skills/publish/scripts/publish.sh:37`)
+Replies from wr4pped.dev are format-checked before use (hex tokens, logins, `/w/<id>` links, booleans), and any
+text from the server or `gh` is printed only through `clean` (one line, no control characters, length-capped).
 
 **The data blob holds no free text and no repo or org names** (`skills/github/references/steps.md`, Step 5).
 Values are numbers, booleans, timestamps or enum IDs (login, time zone and language names are

@@ -22,7 +22,7 @@ This skill publishes that data skill's output for the requested year. If you hav
 
 - **One command, no browser.** No gist URL to paste and no code to type in — this skill drives the whole flow.
 - **A stable link per year, without your username in it.** Your page lives at `wr4pped.dev/w/<id>`, where `<id>` is 8 random characters. Re-running this skill for the same kind and year replaces the same page, at the same link, rather than creating duplicates.
-- **Nothing left behind.** The verification gist is secret, holds only the challenge text, and is deleted at the end of the run, whether the publish worked or not. If the run is killed while the gist is being created, its id was never printed, so it can't be deleted automatically: the skill then tells you how to find it (`gh gist list --secret`, look for the description `wr4pped.dev publish verification (temporary)`) and delete it.
+- **Nothing left behind.** The verification gist is secret, holds only the challenge text, and is deleted at the end of the run, whether the publish worked or not. That includes a run stopped with Ctrl-C while the gist is being created: the script then finds that run's gist in your account and deletes it. Only a run killed outright can leave it behind; the skill then tells you how to find it (`gh gist list --secret`, look for the description `wr4pped.dev publish verification (temporary)`) and delete it.
 - **Skips redundant publishes.** If nothing's changed since your last successful publish, the skill tells you and skips the network round-trip instead of re-publishing a no-op.
 
 ## Layout
@@ -32,7 +32,7 @@ skills/publish/
 ├── SKILL.md                      the skill definition Claude Code reads
 ├── scripts/
 │   ├── publish.sh                the publish script SKILL.md runs
-│   └── lib/wr4pped-auth.sh       the challenge, gist and verify steps, shared with unpublish
+│   └── lib/wr4pped-auth.sh       the challenge, gist and verify steps (unpublish ships an identical copy)
 ├── references/
 │   └── api.md                    the wr4pped.dev REST contract this skill calls
 └── output/                       local record of the last publish per kind and year (gitignored)

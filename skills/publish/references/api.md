@@ -35,7 +35,7 @@ Errors: `400 invalid_request` (missing or unknown `action`), `429 rate_limited`,
 
 ## 2. Verification gist (client side, no wr4pped.dev call)
 
-Create a **secret** gist (no `--public`) holding exactly one file, `verifyFile`, with content `verifyContent`, and nothing else:
+Create a new **secret** gist (no `--public`) holding exactly one file, `verifyFile`, with content `verifyContent`, and nothing else. The server enforces this: a gist with any other file, a fork, or a gist edited since it was created (more than one revision) fails verification. So use a fresh gist for every challenge, never an existing one:
 
 ```
 printf '%s\n' "$verifyContent" | gh gist create --filename wr4pped-verify.txt -
@@ -52,7 +52,7 @@ Request body:
 
 `gistId` may be a gist id or a gist URL.
 
-The server checks the challenge (exists, unused, unexpired, secret matches), fetches the gist from GitHub's API (authenticated only as the wr4pped.dev OAuth app, for its higher rate limit; that grants no access to anyone's account), requires `wr4pped-verify.txt` whose trimmed content equals `wr4pped-verify:<action>:<challenge>`, and records the gist owner's numeric id and login. The challenge is then used up: a second verify with it gets `400 invalid_challenge`.
+The server checks the challenge (exists, unused, unexpired, secret matches), fetches the gist from GitHub's API (authenticated only as the wr4pped.dev OAuth app, for its higher rate limit; that grants no access to anyone's account), requires `wr4pped-verify.txt` whose trimmed content equals `wr4pped-verify:<action>:<challenge>`, requires the gist to hold only that file, not be a fork and have a single revision by its owner, and records the gist owner's numeric id and login. The challenge is then used up: a second verify with it gets `400 invalid_challenge`.
 
 Each verify that gets past the challenge and secret checks spends one of the challenge's **5 attempts** before the GitHub fetch, whatever the outcome (`gist_not_found`, `verification_failed`, `github_unavailable`). After 5, the challenge is unusable and every further verify gets `400 invalid_challenge`: start over with a new challenge (and a new gist). The skill's script spends at most 2 attempts per run (the first try and its one `gist_not_found` retry).
 
@@ -65,11 +65,13 @@ Response `200`:
 - `action` — the challenge's action; the scripts check it's the one they asked for.
 - `login` — the gist owner's login, in GitHub's casing. The skill checks it against the local `gh` login, case-insensitively.
 
+The scripts accept a `challenge`, `secret` or `code` only as 64 lowercase hex characters, and a `login` only as a GitHub login (letters, digits, `_` and `-`).
+
 Errors:
 - `400 invalid_request` — `gistId` is missing or isn't a gist id or URL.
 - `400 invalid_challenge` — the challenge is unknown, expired, already used, out of attempts (5 per challenge, see above), or the secret doesn't match (the server doesn't say which). Start over with a new challenge.
 - `404 gist_not_found` — GitHub returned 404 for the gist. A just-created gist can take a few seconds to be readable; the skill waits 5 seconds and retries once.
-- `422 verification_failed` — the gist has no `wr4pped-verify.txt`, or its content isn't `wr4pped-verify:<action>:<challenge>`.
+- `422 verification_failed` — the gist has no `wr4pped-verify.txt`, its content isn't `wr4pped-verify:<action>:<challenge>`, it holds other files too, it's a fork, or it has more than one revision.
 - `502 github_unavailable` — the server couldn't reach GitHub or GitHub refused the request (rate limit, outage, timeout). Retry later.
 - `429 rate_limited`, `500 internal_error`.
 
@@ -84,11 +86,14 @@ Request body (route body limit about 1 MB):
 
 Response `200`:
 ```json
-{ "url": "https://wr4pped.dev/w/k7m3pq9x", "importedAt": "2026-12-08T18:00:00Z", "updated": false }
+{ "url": "https://wr4pped.dev/w/k7m3pq9x", "importedAt": "2026-12-08T18:00:00Z", "updated": false, "dropped": [] }
 ```
 
 - `url` — the shareable page, `/w/<id>`, where `<id>` is 8 random characters (from `23456789bcdfghjkmnpqrstvwxyz`) assigned on the first publish and kept on every republish of the same kind and year. It never contains the login. Absolute when the server has its public base URL configured; otherwise a bare path, which the skill prefixes with `https://wr4pped.dev`.
-- `updated` — `true` when this replaced an earlier publish for the same kind, account and year.
+- `updated` — `true` when this replaced an earlier publish for the same kind, account and year (a JSON boolean).
+- `dropped` — optional: the dotted paths (e.g. `stats.someField`, `languages[0].extra`) of fields in the blob the server didn't store, because the schema doesn't know them; at most 50. Empty or absent when everything was stored. The page renders without them.
+
+The publish script accepts the response only when `url` is `https://wr4pped.dev/w/<id>` or the bare `/w/<id>` (8 lowercase letters or digits), `importedAt` is a timestamp and `updated` is a boolean; anything else is reported as `publish_failed` with the start of the response. The unpublish script holds its response's `url` to the same format.
 
 The publish is an upsert keyed by the kind, the GitHub account (numeric id) and the year, so re-publishing replaces the same page at the same URL. The code is consumed only on success, but still expires after 5 minutes.
 
@@ -139,7 +144,10 @@ Query param: `limit` (default 20, max 50).
 
 Response `200`:
 ```json
-{ "wraps": [ { "kind": "github", "login": "octocat", "year": 2026, "url": "https://wr4pped.dev/w/k7m3pq9x", "importedAt": "2026-12-07T18:00:00Z" } ] }
+{ "wraps": [ { "kind": "github", "name": "octocat", "alias": false, "year": 2026, "theme": "arcade", "url": "https://wr4pped.dev/w/k7m3pq9x?theme=arcade", "importedAt": "2026-12-07T18:00:00Z" } ] }
 ```
+
+- `theme` — a theme picked at random for this entry (pages pick one per view), or `null` for a kind with no themes. `url` pins the page to it with `?theme=<name>`, so the link opens the theme the ticker names.
+- `name` — the name the wrap is shown under: the account's alias when it has one (`alias: true`), otherwise its GitHub login.
 
 Errors: `500 internal_error`.

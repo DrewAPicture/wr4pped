@@ -45,7 +45,7 @@ sha256() {
 
 # get <remote path> <local file>: HTTPS only, no redirects to other protocols, 2 MB per file.
 get() {
-  curl -fsS --proto '=https' --tlsv1.2 --max-time 30 --max-filesize 2000000 -o "$2" "$base/$1"
+  curl -q -fsS --proto '=https' --tlsv1.2 --max-time 30 --max-filesize 2000000 -o "$2" "$base/$1"
 }
 
 mkdir -p "$out" || fallback "couldn't create $out"
