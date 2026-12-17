@@ -6,7 +6,7 @@ It proves you own your GitHub login the same way the [`publish`](../publish/) sk
 
 ## Usage
 
-This skill is part of the `wr4pped` Claude Code plugin — see the repo root [README](../../README.md) for both ways to install it. It uses the `publish` skill's code, so install `publish` too if you install skills one at a time.
+This skill is part of the `wr4pped` Claude Code plugin — see the repo root [README](../../README.md) for both ways to install it. It works on its own, but if you also install the `publish` skill it keeps `publish`'s local record of your publishes up to date.
 
 ```
 /wr4pped:unpublish [kind] [year]
@@ -27,7 +27,8 @@ Both are optional and can come in either order. `kind` defaults to `github`, and
 skills/unpublish/
 ├── SKILL.md                      the skill definition Claude Code reads
 └── scripts/
-    └── unpublish.sh              the unpublish script SKILL.md runs (sources ../publish/scripts/lib/wr4pped-auth.sh)
+    ├── unpublish.sh              the unpublish script SKILL.md runs
+    └── lib/wr4pped-auth.sh       the challenge, gist and verify steps (an identical copy of publish's)
 ```
 
 The wr4pped.dev endpoints are described in [`../publish/references/api.md`](../publish/references/api.md).

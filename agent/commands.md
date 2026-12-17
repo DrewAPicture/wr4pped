@@ -3,7 +3,8 @@ There is no build, test suite, linter config or CI. Checks are manual.
 | Task | Command or method |
 |------|-------------------|
 | Validate JSON | `jq . .claude-plugin/*.json skills/github/references/example.json` |
-| Syntax-check a script | `bash -n <script.sh>` |
+| Syntax-check a script | `bash -n <script.sh>` (and `shellcheck` if installed) |
+| Check the auth library copies match | `diff skills/publish/scripts/lib/wr4pped-auth.sh skills/unpublish/scripts/lib/wr4pped-auth.sh` |
 | Check the fallback copy | `diff -r` wr4pped-web's `skill-spec/github/` and `templates/github/` against `skills/github/references/` |
 | Check a `SKILL.md` | Front matter parses and `name` matches the folder |
 | Check `gh` changes | Run only `gh api -X GET` calls and GraphQL `query` calls; the rest can write |

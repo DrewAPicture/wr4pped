@@ -9,7 +9,7 @@ Take one of the user's wraps down from `wr4pped.dev`, entirely from within Claud
 
 This skill never runs on its own: only when the user asks for it. Data skills and `/wr4pped:publish` never start it.
 
-It shares the identity-proof code with the `publish` skill (`../publish/scripts/lib/wr4pped-auth.sh`), so `publish` must be installed next to it. The `wr4pped.dev` endpoints are described in `../publish/references/api.md`.
+It proves identity with the same code as the `publish` skill, from its own copy (`scripts/lib/wr4pped-auth.sh`), so it works without `publish` installed. When wr4pped's `publish` skill is installed next to it, it also keeps that skill's local record of publishes up to date. The `wr4pped.dev` endpoints are described in the `publish` skill's `references/api.md`.
 
 ## Step 1: Parse the invocation
 
@@ -18,15 +18,9 @@ Extract the optional `[kind]` and `[year]` from the arguments, in either order: 
 - **Kind**: defaults to `github`. It must be lowercase letters, digits and hyphens only. Unlike `publish`, the kind's data skill doesn't need to be installed: a user can take down a wrap of a kind whose skill they've since removed. `wr4pped.dev` rejects kinds it doesn't know (Step 5).
 - **Year**: if omitted, default to the **most recently completed calendar year**, the same convention as the other skills. Compute this from today's date. Step 4 names it before anything happens.
 
-## Step 2: Check the publish skill is installed
+## Step 2: Look for the publish skill's record
 
-```
-test -f '<this skill's base directory>/../publish/scripts/lib/wr4pped-auth.sh' && echo ok
-```
-
-Then read the front matter of `<this skill's base directory>/../publish/SKILL.md`. It must have `name: publish` and a `description` that mentions `/wr4pped:publish`. With `npx skills` every installed skill is a sibling directory, so an unrelated skill named `publish` could sit there, and Step 5 runs its code: never run it unless it is wr4pped's.
-
-If the `test` printed nothing, or that `SKILL.md` is missing or isn't wr4pped's, tell the user this skill needs the `publish` skill installed alongside it (it ships in the plugin; with `npx skills`, run `npx skills add DrewAPicture/wr4pped --skill publish`), and stop.
+Read the front matter of `<this skill's base directory>/../publish/SKILL.md`. If it has `name: publish` and a `description` that mentions `/wr4pped:publish`, wr4pped's `publish` skill is installed next to this one, and Steps 4 and 6 use its record, `<this skill's base directory>/../publish/output/published.json`. With `npx skills` every installed skill is a sibling directory, so an unrelated skill named `publish` could sit there: if that `SKILL.md` is missing or isn't wr4pped's, skip the record in Steps 4 and 6 and carry on. This skill never runs code from the `publish` skill.
 
 ## Step 3: Check tools, `gh` auth, and resolve identity
 
@@ -50,7 +44,7 @@ Record `login`.
 
 ## Step 4: Confirm with the user
 
-Look up the entry keyed `<kind>/<login>-<year>` in `<this skill's base directory>/../publish/output/published.json` (it may not exist, or may not be valid JSON; then there's no entry):
+If Step 2 found wr4pped's `publish` skill, look up the entry keyed `<kind>/<login>-<year>` in its record (it may not exist, or may not be valid JSON; then there's no entry):
 
 ```
 jq -r --arg k '<kind>/<login>-<year>' '.[$k].wr4ppedUrl // empty' '<this skill's base directory>/../publish/output/published.json' 2>/dev/null
@@ -70,13 +64,13 @@ The script is `scripts/unpublish.sh` next to this `SKILL.md`. Run that file with
 
 What it does, in order:
 
-1. **Challenge, gist, verify.** The same steps as `/wr4pped:publish`'s Step 5 (1-3), from the shared library, but with `{"action": "unpublish"}`: the gist holds `wr4pped-verify.txt` with `wr4pped-verify:unpublish:<challenge>` and its description is `wr4pped.dev unpublish verification (temporary)`. The script checks the verified `login` against Step 3's, case-insensitively, and stops if they differ.
+1. **Challenge, gist, verify.** The same steps as `/wr4pped:publish`'s Step 5 (1-3), from this skill's `scripts/lib/wr4pped-auth.sh`, but with `{"action": "unpublish"}`: `POST /api/wraps/challenge`, a secret gist created with `gh gist create`, then `POST /api/wraps/verify`, which answers with a single-use code that can only unpublish. The gist holds `wr4pped-verify.txt` with `wr4pped-verify:unpublish:<challenge>` and its description is `wr4pped.dev unpublish verification (temporary)`. The script checks the verified `login` against Step 3's, case-insensitively, and stops if they differ.
 2. **Unpublish.** `POST /api/wraps/unpublish` with `{code, kind, year}`. A `409 conflict` is retried once with the same code.
-3. **Cleanup.** On every exit once the gist's id is known it deletes the gist and prints a `cleanup:` line, exactly as `publish` does.
+3. **Cleanup.** On every exit once the gist creation has started it deletes the gist and prints a `cleanup:` line, exactly as `publish` does (including finding the gist when the run was stopped during `gh gist create`).
 
-Timeouts, `Retry-After` handling and the handling of the code and secret (shell variables only, never a file or the command line) are the same as `publish`'s. The script prints one line per step, then `url: <link>` on success, a `cleanup:` line if a gist was created, and as its last line `result: <outcome>`.
+The format checks on the server's replies (the unpublish reply's `url` must be a `https://wr4pped.dev/w/<id>` link or the bare path), timeouts, `Retry-After` handling, how server messages are printed and the handling of the code and secret (shell variables only, never a file or the command line) are the same as `publish`'s. The script prints one line per step, then `url: <link>` on success, a `cleanup:` line if a gist was created, and as its last line `result: <outcome>`.
 
-Read the `cleanup:` line first and handle a `FAILED` cleanup, a missing `cleanup:` line, or a run stopped during gist creation exactly as `/wr4pped:publish`'s Step 5 describes, except that a stray gist's description is `wr4pped.dev unpublish verification (temporary)`:
+Read the `cleanup:` line first. If it says `FAILED`, tell the user the temporary verification gist is still in their account and give them the `gh api --hostname github.com -X DELETE gists/<id>` command it printed (it's secret and only holds the challenge text, so it's harmless, just clutter). If the output shows `gist: created …` but no `cleanup:` line (the command was killed outright), run `gh api --hostname github.com -X DELETE gists/<id>` yourself. If it shows `challenge: ok` but neither a `gist: created …` nor a `cleanup:` line (killed outright while `gh gist create` was running), the gist may exist, but its id was never printed. Tell the user to look for it and delete it themselves; the first column of a matching line is the id:
 
 ```
 GH_HOST=github.com gh gist list --secret --limit 100 | grep 'wr4pped.dev unpublish verification'
@@ -89,15 +83,17 @@ Act on the `result:` line:
 - `not_published` → `wr4pped.dev` has no wrap of that kind and year for this account (the printed message says so). Nothing was deleted. Go to Step 6 anyway: the local record of a publish is stale.
 - `not_deployed` → this deployment of `wr4pped.dev` doesn't support unpublishing from the skill yet (it answered `404` with a non-JSON page, or answered the challenge without an `action`). Tell the user to try again later; stop.
 - `network_error` printed by the `unpublish:` step → `curl` failed or timed out after the request may have reached `wr4pped.dev`, so the wrap may already be gone. Re-run Step 5 once (unpublishing twice is safe: the second run reports `not_published`) and act on that run's result; if it's `network_error` again, handle it as below.
-- `network_error` from an earlier step, `gist_create_failed`, `login_mismatch` → handle them as `/wr4pped:publish` does for the same results; stop.
+- `network_error` from an earlier step → `curl` couldn't reach `wr4pped.dev` or timed out (its message is printed); nothing was deleted. Suggest retrying later and stop.
+- `gist_create_failed` → `gh` couldn't create the gist (its message is printed). A missing `gist` scope (a `403`/`404`, or a message mentioning the scope) → `gh auth refresh -h github.com -s gist`, then re-run; otherwise report `gh`'s message. Stop.
+- `login_mismatch` → `wr4pped.dev` verified the gist as belonging to a different login than Step 3's (e.g. the `gh` account changed while the skill was running). Nothing was deleted. Tell the user both logins and to check `gh auth status`; stop.
 - `challenge_failed`, `verify_failed`, `unpublish_failed` → act on the printed HTTP status and error code, per Error Handling below. Never report a generic failure. One exception: `unpublish: HTTP 200, response: …` means `wr4pped.dev` accepted the request but answered in an unexpected shape, so the wrap may well be gone: tell the user to open the link (from Step 4, if there was one) to check, and stop without changing the local record.
 - `interrupted` → the script was stopped before it finished; the wrap may or may not have been deleted. Check for a stray verification gist as above. Re-run Step 5 if the user wants to continue (unpublishing twice is safe: the second run reports `not_published`).
 - `local_error` → `mktemp` failed (the disk or temp directory may be full). Nothing was sent; report it and stop.
-- A `usage:` or `error:` line instead of a result → an argument was missing or malformed, or the publish skill's library is missing (Step 2). Nothing was sent and no gist was created. Fix it and run again.
+- A `usage:` or `error:` line instead of a result → an argument was missing or malformed, or the script's `lib/wr4pped-auth.sh` is missing (reinstall the skill). Nothing was sent and no gist was created. Fix it and run again.
 
 ## Step 6: Forget the local publish record
 
-Only after `result: unpublished` or `result: not_published`. Remove the `<kind>/<login>-<year>` entry from the publish skill's record, so that a later `/wr4pped:publish` isn't skipped as "nothing has changed":
+Only after `result: unpublished` or `result: not_published`, and only if Step 2 found wr4pped's `publish` skill (otherwise skip to Step 7). Remove the `<kind>/<login>-<year>` entry from the publish skill's record, so that a later `/wr4pped:publish` isn't skipped as "nothing has changed":
 
 ```
 f='<this skill's base directory>/../publish/output/published.json'
