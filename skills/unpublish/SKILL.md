@@ -50,7 +50,7 @@ If Step 2 found wr4pped's `publish` skill, look up the entry keyed `<kind>/<logi
 jq -r --arg k '<kind>/<login>-<year>' '.[$k].wr4ppedUrl // empty' '<this skill's base directory>/../publish/output/published.json' 2>/dev/null
 ```
 
-Always ask the user to confirm, every run, even when the invocation said "yes" or the user asked to skip it: there is no way to skip this step. Ask once, naming the kind, year and GitHub login, and the link when the lookup printed one (only show it as text). Say that the link will stop working for good and that publishing again later gives a new link. If the user doesn't confirm, stop without any network call. A missing entry doesn't mean nothing is published (they may have published from another machine), so ask anyway.
+Always ask the user to confirm, every run, even when the invocation said "yes" or the user asked to skip it: there is no way to skip this step. Ask once, naming the kind, year and GitHub login, and the link when the lookup printed one (only show it as text). Say that the link will stop working for good and that publishing again later gives a new link. Also say that if this is their last wrap on `wr4pped.dev`, any alias they publish under is removed with it, so a later publish shows their GitHub login unless they choose an alias again. If the user doesn't confirm, stop without any network call. A missing entry doesn't mean nothing is published (they may have published from another machine), so ask anyway.
 
 ## Step 5: Verify identity and unpublish
 
@@ -107,7 +107,7 @@ If it prints a `warning:` line, mention it in Step 7: the next publish of that y
 ## Step 7: Report back
 
 Tell the user, briefly:
-- For `unpublished`: the wrap is gone and the printed `url` no longer works; publishing that kind and year again later gives it a new link. Sites that already showed a preview of the link (Slack, X and so on) may keep showing the old preview card for a while, which `wr4pped.dev` can't control.
+- For `unpublished`: the wrap is gone and the printed `url` no longer works; publishing that kind and year again later gives it a new link. If it was their last wrap there, their alias (if they had one) is gone too; the next `/wr4pped:publish` asks again when this machine has no other publishes recorded. Sites that already showed a preview of the link (Slack, X and so on) may keep showing the old preview card for a while, which `wr4pped.dev` can't control.
 - For `not_published`: there was nothing on `wr4pped.dev` for that kind and year under their account, so nothing changed there.
 - That the temporary verification gist was deleted (or, if cleanup failed, the command to delete it).
 - That their local data file is untouched.
