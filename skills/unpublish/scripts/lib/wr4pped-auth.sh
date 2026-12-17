@@ -29,8 +29,9 @@ hdrs=; gout=; gist=; result=; code=; w4_creating=; w4_desc=; vcontent=
 # line breaks become spaces, and other control and invisible formatting characters are removed.
 # shellcheck disable=SC2016
 w4_jqclean='def clean($n): tostring | explode | map(if . == 9 or . == 10 or . == 13 then 32 else . end)
-  | map(select((. >= 32 and . < 127) or (. > 159 and (. < 8203 or . > 8207) and (. < 8232 or . > 8238)
-      and (. < 8294 or . > 8297) and . != 65279)))
+  | map(. as $c | select(all([0,31], [127,160], [173,173], [1564,1564], [6158,6158], [8203,8207],
+      [8232,8238], [8288,8303], [65024,65039], [65279,65279], [65529,65531], [917504,917631],
+      [917760,917999]; $c < .[0] or $c > .[1])))
   | implode | .[0:$n];'
 # clean <max-chars>: stdin as one line of plain text (see clean($n) above).
 clean() { jq -Rrs --argjson n "$1" "$w4_jqclean clean(\$n)" 2>/dev/null; }
@@ -67,6 +68,8 @@ w4_find_gist() {
 }
 
 finish() {
+  # Cleanup runs to the end: a second Ctrl-C or a TERM no longer cuts it short.
+  trap '' INT HUP TERM
   if [ -z "$gist" ] && [ -n "$w4_creating" ]; then w4_find_gist; fi
   w4_creating=
   if [ -n "$gist" ]; then
