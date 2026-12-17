@@ -68,8 +68,9 @@ w4_find_gist() {
 }
 
 finish() {
-  # Cleanup runs to the end: a second Ctrl-C or a TERM no longer cuts it short.
-  trap '' INT HUP TERM
+  # Cleanup runs to the end: a second Ctrl-C or a TERM no longer cuts it short. The trap runs
+  # a command rather than ignoring the signal, so it still stops a stuck gh or sleep call.
+  trap ':' INT HUP TERM
   if [ -z "$gist" ] && [ -n "$w4_creating" ]; then w4_find_gist; fi
   w4_creating=
   if [ -n "$gist" ]; then
