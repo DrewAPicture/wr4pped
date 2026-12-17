@@ -60,7 +60,10 @@ w4_find_gist() {
     if [ "$w4_try" = 2 ] || [ -n "$result" ]; then break; fi
     sleep 2
   done
-  echo "cleanup: no verification gist from this run found"
+  # After a gh error there's normally no gist; after an interruption one may still show up.
+  if [ -z "$result" ]; then
+    echo "cleanup: NOT FOUND: no verification gist from this run found yet; if one was created, find it with: GH_HOST=github.com gh gist list --secret --limit 100 | grep 'wr4pped.dev $w4_action verification'"
+  fi
 }
 
 finish() {
