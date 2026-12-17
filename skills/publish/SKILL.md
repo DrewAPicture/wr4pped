@@ -89,22 +89,22 @@ A wrap can show the user's GitHub login or an alias. The alias belongs to their 
 Decide whether to ask. Read the entries of `<this skill's base directory>/output/published.json` whose key ends in `/<login>-<year>` for any kind and year, matching `<login>` case-insensitively (no file, or not valid JSON, means no entries):
 
 ```
-jq -r --arg l '<login>' 'if type == "object" then [to_entries[] | select((.key | sub("^[^/]*/"; "") | ascii_downcase) as $k | ($k | test("-[0-9]{4}$")) and $k[:-5] == ($l | ascii_downcase))] else [] end | if length == 0 then "none" else (sort_by(.value.lastPublishedAt // "") | last | .value.displayName // "") end' '<this skill's base directory>/output/published.json' 2>/dev/null || echo none
+jq -r --arg l '<login>' 'if type == "object" then [to_entries[] | select((.key | sub("^[^/]*/"; "") | ascii_downcase) as $k | ($k | test("-[0-9]{4}$")) and $k[:-5] == ($l | ascii_downcase))] else [] end | if length == 0 then "none" else (map(select(.value.displayName | type == "string")) | sort_by(.value.lastPublishedAt // "") | last | .value.displayName // "") end' '<this skill's base directory>/output/published.json' 2>/dev/null || echo none
 ```
 
-It prints `none` when there are no entries for this login, otherwise the name the latest of them recorded (an empty line for an entry from before aliases).
+It prints `none` when there are no entries for this login, otherwise the name recorded by the latest of them that has one (an empty line when none does, such as entries from before aliases). This record is only this machine's: another machine, or unpublishing the account's last wrap, can change the name on `wr4pped.dev` without it knowing.
 
 - **The user asked about the name (Step 1)**, or **it printed `none`** (a first publish from this machine): ask, as below.
-- **Otherwise** don't ask. Say one line, "Publishing as <name>…", using the printed name (or "your current name" when the line is empty), and add that they can ask to change it. Don't pass a name to Step 5, so the account keeps its current one.
+- **Otherwise** don't ask. Say one line, "Publishing under your current name on wr4pped.dev (last published from here as <name>)…", leaving out the parenthesis when the line is empty, and add that they can ask to change it. Don't pass a name to Step 5, so the account keeps its current one.
 
 Ask with the AskUserQuestion tool, once:
 
 - Question: "How should your name appear on wr4pped.dev?"
 - Say in the question's text, in one or two sentences, that an alias hides their GitHub login and picture on the page, its preview image and the homepage, but someone who compares their activity with GitHub could still work out who they are; and that the alias applies to every year they've published.
 - Options:
-  - "My GitHub login (@<login>)": Step 5 gets `-`.
+  - "My GitHub login (@<login>)": Step 5 gets `-`. Say in its description that this also removes any alias the account already has on wr4pped.dev, for every year.
   - "An alias": then ask for it in plain text (not another AskUserQuestion): 3 to 24 letters, digits, `-` or `_`, starting with a letter or digit. If what they type doesn't fit, say why and ask once more; if it still doesn't fit, use the login choice only if they say so, otherwise stop.
-  - Only when there were entries for this login: "Keep my current name" (show the printed name when there is one): Step 5 gets no name.
+  - "Keep my current name": Step 5 gets no name. Always offer it, also when it printed `none` (the account may already have an alias from another machine, or from before this skill's record was reset). Its description: the printed name when there is one, otherwise "whatever name wr4pped.dev already has: your login, unless you set an alias before".
 
 If the user already named an alias in the invocation ("publish as night0wl"), skip the question and use it, checking it against the same rules. A request to go back to the login skips it too, with `-`.
 
@@ -145,7 +145,7 @@ Act on the `result:` line:
 
 - `published` → go to Step 6.
 - `alias_rejected` → `wr4pped.dev` refused the alias (`422 invalid_alias`; the printed message says why, such as the name being taken or not allowed). Nothing was published. Tell the user the message and ask once for another alias (or their login), then run Step 5 again with it. If that one is refused too, report the message and stop.
-- `alias_ignored` → the wrap was published, but `wr4pped.dev` didn't confirm the alias: the deployment predates aliases, so the wrap shows the GitHub login. Tell the user plainly, with the printed `url`, and that they can take it down with `/wr4pped:unpublish <kind> <year>` and publish again once aliases are live. Then go to Step 6, so the record matches what's live.
+- `alias_ignored` → the wrap was published, but `wr4pped.dev` didn't confirm the alias: the deployment predates aliases, so the wrap shows the GitHub login. Tell the user plainly, with the printed `url`, that they can take it down now with `/wr4pped:unpublish <kind> <year>` if they don't want it up under their login, and that once aliases are live they can ask to "publish as <alias>" (that publishes again even if nothing changed, so Step 4 won't skip it). Then go to Step 6, so the record matches what's live.
 - `not_deployed` → `wr4pped.dev` answered `404` with a non-JSON page ("Cannot POST …"), or answered the challenge without an `action` (an older deployment): this deployment doesn't support publishing from the skill yet. Tell the user publishing isn't live on `wr4pped.dev` yet and to try again later; stop. Nothing was published.
 - `network_error` → `curl` couldn't reach `wr4pped.dev` or timed out (its message is printed). If `gh` works, it's `wr4pped.dev` that's unreachable; suggest retrying later and stop.
 - `gist_create_failed` → `gh` couldn't create the gist (its message is printed). A missing `gist` scope (a `403`/`404`, or a message mentioning the scope) → `gh auth refresh -h github.com -s gist`, then re-run; a GitHub rate limit → report the reset time (`gh api --hostname github.com rate_limit --jq .resources.core`); otherwise report `gh`'s message. Stop.
@@ -175,7 +175,7 @@ If it prints a `warning:` line, mention it in Step 7: the publish itself worked,
 
 Tell the user, briefly:
 - The `wr4pped.dev` shareable URL.
-- The name it shows (`displayName`), saying when it's an alias.
+- The name it shows (`displayName`), saying when it's an alias. If Step 4b said it was publishing under a name and the printed `displayName` differs, say so plainly (the name changed on `wr4pped.dev` since this machine last published), and that they can ask to publish as an alias.
 - Whether this was a fresh publish or replaced an earlier one for this year (`updated: true` means an earlier publish was overwritten).
 - That the temporary verification gist was deleted (or, if cleanup failed, the command to delete it).
 - If the data skill was auto-run in Step 3, mention that briefly for context — don't repeat its own sign-off.
