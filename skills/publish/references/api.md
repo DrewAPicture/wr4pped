@@ -77,18 +77,21 @@ Errors:
 
 Request body (route body limit about 1 MB):
 ```json
-{ "code": "c0de…", "blob": { "kind": "github", "login": "octocat", "year": 2026, "…": "…" } }
+{ "code": "c0de…", "blob": { "kind": "github", "login": "octocat", "year": 2026, "…": "…" }, "alias": "night0wl" }
 ```
+
+`alias` is optional and goes next to the blob, never inside it. Left out, the account keeps the name it already has on wr4pped.dev (its login if it never set one); `null` goes back to the GitHub login; a string sets that alias (3 to 24 letters, digits, `-` or `_`, starting with a letter or digit). The alias belongs to the GitHub account, for every year and kind, and only changes what's shown: while it's set, every one of the account's wraps shows it in place of the login (page, title, preview image, homepage ticker with the wr4pped mark as avatar). Ownership stays keyed on the verified account, so republishing and unpublishing don't need it. It's removed with the account's last wrap.
 
 `blob` is the data skill's output JSON, unchanged. Only kind `github` can be published so far. The skill builds this body with `jq --slurpfile` and sends it to `curl` on stdin (`--data-binary @-`), so the blob never goes on a command line.
 
 Response `200`:
 ```json
-{ "url": "https://wr4pped.dev/w/k7m3pq9x", "importedAt": "2026-12-08T18:00:00Z", "updated": false }
+{ "url": "https://wr4pped.dev/w/k7m3pq9x", "importedAt": "2026-12-08T18:00:00Z", "updated": false, "displayName": "night0wl", "alias": true, "dropped": [] }
 ```
 
 - `url` — the shareable page, `/w/<id>`, where `<id>` is 8 random characters (from `23456789bcdfghjkmnpqrstvwxyz`) assigned on the first publish and kept on every republish of the same kind and year. It never contains the login. Absolute when the server has its public base URL configured; otherwise a bare path, which the skill prefixes with `https://wr4pped.dev`.
 - `updated` — `true` when this replaced an earlier publish for the same kind, account and year.
+- `displayName`, `alias` — the name the account's wraps now show, and whether it's an alias. A deployment from before aliases sends neither and ignores `alias` in the request.
 
 The publish is an upsert keyed by the kind, the GitHub account (numeric id) and the year, so re-publishing replaces the same page at the same URL. The code is consumed only on success, but still expires after 5 minutes.
 
@@ -96,6 +99,8 @@ Errors:
 - `401 invalid_code` — the code is unknown, expired, already used, or an unpublish code. Start over from a new challenge.
 - `403 owner_mismatch` — `blob.login` isn't the verified gist owner's login (compared case-insensitively): `gh` is logged in as another account, or the blob is stale (e.g. from before a GitHub rename). Regenerate the blob with its data skill (choose refresh).
 - `422 invalid_schema` — the blob (or the `blob` field) is missing, isn't a valid wr4pped data blob, or its `kind` isn't `github`. For an invalid blob, regenerate it with its data skill (choose refresh); for an unsupported kind, the message says so (`Kind "<kind>" can't be published via /api/wraps.`) and regenerating won't help.
+- `422 invalid_alias` — the alias is malformed, matches the word list, is another GitHub account's login or already used on wr4pped.dev (one shared message for these), the account switched to a new alias 3 times in 24 hours, or the code was already used to check 5 aliases. Nothing was published; the code stays usable for another try with a different alias.
+- `502 github_unavailable` — also when wr4pped.dev couldn't check a new alias with GitHub. Nothing was published.
 - `413 payload_too_large` — the request body is over the 1 MB limit.
 - `409 conflict` — a concurrent publish for the same account, kind and year; retry (the skill retries once with the same code).
 - `429 rate_limited`, `500 internal_error`.
