@@ -2,7 +2,7 @@
 
 This directory holds the data this skill generates each time it runs: one `<login>-<year>.json` data blob per GitHub user/year, built from real GitHub activity, plus the `<login>-<year>.html` dashboard rendered from it. The blob and the dashboard hold aggregated activity and no repo, org or gist names. The blob is the only file that's ever published: the last step sends it, and nothing else, to wr4pped.dev through the `publish` skill.
 
-While a run gathers activity, this directory also holds working files that **do** contain repo names: the commit-search pages (`<login>-<year>-commits-<date>.json`) and `.ghr-out`, the last raw GitHub response. They stay on your machine and are never published. The steps delete them once the blob is written. If a run stops before that, they stay until the next run for the same login and year fetches from GitHub again, which deletes them before its first call (a run that reuses the cached blob leaves them), or until you delete them yourself.
+While a run gathers activity, this directory also holds working files that **do** contain repo names: the commit-search pages (`<login>-<year>-commits-<date>.json`) and `.ghr-out`, the last raw GitHub response. They stay on your machine and are never published. The steps delete them once the blob is written. If a run stops before that, they stay until the next run for the same login and year deletes them, whether it fetches from GitHub again or reuses the cached blob, or until you delete them yourself.
 
 These files are:
 - **Not checked in.** They're generated locally per run. See `.gitignore`.
