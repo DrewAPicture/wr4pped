@@ -12,15 +12,11 @@
     "linesRemoved": 11042,
     "netLines": 37171,
     "pullRequestsOpened": 92,
-    "issuesOpened": 14,
     "reviewsGiven": 203,
     "activeDays": 209,
     "activeWeeks": 44,
     "distinctRepos": 9,
-    "distinctLanguages": 7,
-    "followers": 0,
     "distinctOrgs": 3,
-    "newReposCreated": 2,
     "comments": 410,
     "reposForked": 1,
     "mergeCommits": 86,
@@ -39,8 +35,6 @@
     "contributionsPerWeekActive": 79.4,
     "avgCommitSize": 40.1,
     "deletionRatio": 0.186,
-    "reviewToPrRatio": 2.21,
-    "mergeRatio": 0.0582,
     "codeVelocity": 283.6,
     "reposPerActiveWeek": 3.4
   },
@@ -69,12 +63,11 @@
       "count": 621
     }
   },
-  "firstCommitAt": 1767629523,
-  "lastCommitAt": 1796428041,
+  "firstCommitAt": 1767629520,
+  "lastCommitAt": 1796428020,
   "biggestCommit": {
     "additions": 1204,
-    "deletions": 38,
-    "total": 1242
+    "deletions": 38
   },
   "badges": {
     "workLifeBalance": {

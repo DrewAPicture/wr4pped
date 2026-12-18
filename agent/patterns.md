@@ -11,7 +11,7 @@ text from the server or `gh` is printed only through `clean` (one line, no contr
 **The data blob holds no free text and no repo or org names** (`skills/github/references/steps.md`, Step 5).
 Values are numbers, booleans, timestamps or enum IDs (login, time zone and language names are
 strings); templates map IDs to labels, e.g. `'wlb-warrior': 'WLB WARRIOR'`
-(`skills/github/references/templates/github.html:357`).
+(`skills/github/references/templates/github.html:366`).
 
 **Templates are filled by substitution, not regenerated** (`skills/github/references/steps.md`, Step 7):
 `<script type="application/json" id="wrapped-data">__DATA__</script>`

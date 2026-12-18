@@ -305,6 +305,7 @@ body{
   .boot .l{opacity:1; animation:none}
   .tab-panel.active{animation:none}
 }
+.wr4p-sr{position:absolute!important; -webkit-user-select:none; user-select:none; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0}
 </style>
 
 <div class="floor" aria-hidden="true"></div>
@@ -319,7 +320,7 @@ body{
   <div class="banner hud">
     <div class="disc" aria-hidden="true"></div>
     <div class="copy">
-      <div class="tag">GitHub Wr4pped</div>
+      <div class="tag"><span class="wr4p-sr">GitHub Wrapped</span> <span class="wr4p-txt" aria-hidden="true">GitHub Wr4pped</span></div>
       <h1>Year on the grid</h1>
       <div class="sub" id="banner-sub"></div>
       <div class="status">Program status: active</div>
@@ -400,10 +401,18 @@ body{
 // shape the theme templates render. Badge labels, day names and methodology
 // notes are hardcoded here. The only blob strings that reach the page are the
 // login and language names, which the server checks against strict formats
-// before rendering.
+// before rendering and the templates escape with wr4ppedEsc.
 // Canonical copy: wr4pped-web scripts/wr4pped-normalize.js. Run
 // `node scripts/sync-normalize.js` to copy it into every template, and keep the
 // wr4pped skill's templates identical.
+// Escapes a value for use in HTML text or a quoted attribute. Templates pass
+// every blob string (the login, language names) through it before adding it
+// with innerHTML, as a second guard on top of the server's format checks.
+function wr4ppedEsc(s) {
+  return String(s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
 // The IANA zone a blob's times are shown in, or UTC when the blob has none or
 // this browser doesn't know it.
 function wr4ppedZone(name) {
@@ -445,7 +454,30 @@ function wr4ppedNormalize(raw) {
   ];
   // Own-property lookup, so an ID like "constructor" can't match a built-in.
   function pick(map, id) { return Object.prototype.hasOwnProperty.call(map, id) ? map[id] : undefined; }
-  var year = raw.year;
+  // Numeric fields go through Number(), so only numbers reach the page; anything
+  // non-finite becomes 0. A missing or null value stays as it is.
+  function num(v) {
+    if (v === null || v === undefined) return v;
+    var n = Number(v);
+    return isFinite(n) ? n : 0;
+  }
+  function nums(o) {
+    if (!o || typeof o !== 'object') return o;
+    var r = {};
+    Object.keys(o).forEach(function (k) { if (k !== '__proto__') r[k] = num(o[k]); });
+    return r;
+  }
+  function langList(list) {
+    if (!Array.isArray(list)) return list;
+    return list.map(function (l) {
+      if (!l || typeof l !== 'object') return l;
+      var r = {};
+      Object.keys(l).forEach(function (k) { if (k !== '__proto__') r[k] = l[k]; });
+      r.weight = num(l.weight);
+      return r;
+    });
+  }
+  var year = num(raw.year);
   var tz = wr4ppedZone(raw.timeZone);
 
   function pad(n) { return (n < 10 ? '0' : '') + n; }
@@ -481,21 +513,26 @@ function wr4ppedNormalize(raw) {
 
   var out = {};
   Object.keys(raw).forEach(function (k) { if (k !== '__proto__') out[k] = raw[k]; });
+  out.year = year;
   out.timeZone = tz;
+  out.totals = nums(raw.totals);
+  out.biggestCommit = nums(raw.biggestCommit);
+  out.languages = langList(raw.languages);
+  out.topLanguages = langList(raw.topLanguages);
   out.generatedAt = localIso(raw.generatedAt);
-  out.calendar = (raw.calendar || []).map(function (c, i) { return { date: dayDate(i), count: c, weekday: weekday(i) }; });
-  var wd = raw.weekdayCounts || [0, 0, 0, 0, 0, 0, 0];
+  out.calendar = (raw.calendar || []).map(function (c, i) { return { date: dayDate(i), count: num(c), weekday: weekday(i) }; });
+  var wd = (raw.weekdayCounts || [0, 0, 0, 0, 0, 0, 0]).map(num);
   var wdTotal = wd.reduce(function (a, b) { return a + b; }, 0);
   out.weekdayDistribution = DAYS.map(function (name, i) {
     return { name: name, count: wd[i], share: wdTotal ? Math.round((wd[i] / wdTotal) * 10000) / 10000 : 0 };
   });
   var st = raw.streaks || {};
-  out.streaks = { longest: span(st.longest), longestGap: span(st.longestGap), streakAtYearEnd: st.streakAtYearEnd || 0 };
+  out.streaks = { longest: span(st.longest), longestGap: span(st.longestGap), streakAtYearEnd: num(st.streakAtYearEnd) || 0 };
   var b = raw.busiest || {};
   out.busiest = {
-    day: { date: b.day ? dayDate(b.day.day) : null, count: b.day ? b.day.count : 0 },
-    week: { startDate: b.week ? dayDate(b.week.start) : null, count: b.week ? b.week.count : 0 },
-    month: { name: b.month && typeof b.month.month === 'number' ? year + '-' + pad(b.month.month) : null, count: b.month ? b.month.count : 0 }
+    day: { date: b.day ? dayDate(b.day.day) : null, count: b.day ? num(b.day.count) : 0 },
+    week: { startDate: b.week ? dayDate(b.week.start) : null, count: b.week ? num(b.week.count) : 0 },
+    month: { name: b.month && typeof b.month.month === 'number' ? year + '-' + pad(b.month.month) : null, count: b.month ? num(b.month.count) : 0 }
   };
   out.firstCommit = { date: localIso(raw.firstCommitAt) };
   out.lastCommit = { date: localIso(raw.lastCommitAt) };
@@ -504,14 +541,14 @@ function wr4ppedNormalize(raw) {
   var sch = bg.schedule || {};
   var age = pick(ACCOUNT_AGE, (bg.accountAge || {}).id) || ['', ''];
   out.badges = {
-    workLifeBalance: { id: pick(WLB, wlb.id) || '', weekendRatio: wlb.weekendRatio || 0 },
-    schedule: { id: (pick(SCHEDULE, sch.id) || ['', ''])[0], bucket: (pick(SCHEDULE, sch.id) || ['', ''])[1], share: sch.share || 0 },
+    workLifeBalance: { id: pick(WLB, wlb.id) || '', weekendRatio: num(wlb.weekendRatio) || 0 },
+    schedule: { id: (pick(SCHEDULE, sch.id) || ['', ''])[0], bucket: (pick(SCHEDULE, sch.id) || ['', ''])[1], share: num(sch.share) || 0 },
     accountAge: { id: age[0], range: age[1] }
   };
   // The themes print these averages as-is, so show them to one decimal.
   var av = raw.averages || {};
   out.averages = {};
-  Object.keys(av).forEach(function (k) { if (k !== '__proto__') out.averages[k] = av[k]; });
+  Object.keys(av).forEach(function (k) { if (k !== '__proto__') out.averages[k] = num(av[k]); });
   ['contributionsPerWeekAll', 'contributionsPerWeekActive', 'avgCommitSize', 'codeVelocity', 'reposPerActiveWeek'].forEach(function (k) {
     out.averages[k] = typeof av[k] === 'number' ? Math.round(av[k] * 10) / 10 : 0;
   });
@@ -535,9 +572,9 @@ function wr4ppedNormalize(raw) {
 
     if (!data.totals || !data.totals.contributions) {
       document.querySelector('.wrap').innerHTML =
-        '<div class="banner hud"><div class="disc" aria-hidden="true"></div><div class="copy"><div class="tag">GitHub Wr4pped</div>' +
+        '<div class="banner hud"><div class="disc" aria-hidden="true"></div><div class="copy"><div class="tag"><span class="wr4p-sr">GitHub Wrapped</span> <span class="wr4p-txt" aria-hidden="true">GitHub Wr4pped</span></div>' +
         '<h1>No signal</h1>' +
-        '<div class="sub">' + (data.login || '?') + ' // ' + (data.year || '?') + '</div></div></div>' +
+        '<div class="sub">' + wr4ppedEsc(data.login || '?') + ' // ' + (data.year || '?') + '</div></div></div>' +
         '<div class="note">No contributions were recorded on the grid this year.</div>';
       return;
     }
@@ -549,7 +586,7 @@ function wr4ppedNormalize(raw) {
     document.getElementById('boot-user').textContent = 'User program: ' + data.login;
     document.getElementById('boot-year').textContent = 'Loading cycle ' + data.year;
     document.getElementById('banner-sub').textContent = data.login + ' // cycle ' + data.year;
-    document.getElementById('footer-session').innerHTML = 'Generated ' + (data.generatedAt || '').slice(0,10) + ' via <a href="https://github.com/DrewAPicture/wr4pped" style="color:inherit; text-decoration:underline">wr4pped</a>';
+    document.getElementById('footer-session').innerHTML = 'Generated ' + (data.generatedAt || '').slice(0,10) + ' via <a href="https://github.com/DrewAPicture/wr4pped" style="color:inherit; text-decoration:underline"><span class="wr4p-sr">wrapped</span> <span class="wr4p-txt" aria-hidden="true">wr4pped</span></a>';
 
     // ---- badges ----
     var badgeGlyphs = { 'NIGHT OWL': '🦉', 'EARLY BIRD': '🐦', 'DAY BEE': '🐝' };
@@ -606,10 +643,10 @@ function wr4ppedNormalize(raw) {
     langTop.forEach(function(l, i){
       var color = langColors[i % langColors.length];
       var share = l.weight / langTotal;
-      langBar.appendChild(el('<div class="seg" style="width:'+(l.weight / langTopTotal * 100)+'%; background:'+color+'" title="'+l.name+': '+pct(share)+'"></div>'));
+      langBar.appendChild(el('<div class="seg" style="width:'+(l.weight / langTopTotal * 100)+'%; background:'+color+'" title="'+wr4ppedEsc(l.name)+': '+pct(share)+'"></div>'));
       langLegend.appendChild(el(
         '<div class="entry"><span class="swatch" style="background:'+color+'"></span>' +
-        '<span class="lname">'+l.name+'</span><span class="lpct">'+pct(share)+'</span></div>'
+        '<span class="lname">'+wr4ppedEsc(l.name)+'</span><span class="lpct">'+pct(share)+'</span></div>'
       ));
     });
     var ageGlyphs = { 'NEWBORN': '🍼', 'TODDLER': '🧸', 'PRE-TEEN': '🎒', 'ADOLESCENT': '🛹', 'TEENAGER': '🎧', 'ADULT': '🎓' };
@@ -792,7 +829,7 @@ function wr4ppedNormalize(raw) {
     });
 
   }catch(e){
-    document.body.innerHTML = '<pre style="color:#f85149;padding:20px; white-space:pre-wrap">RENDER ERROR: ' + (e && e.message ? e.message : e) + '</pre>';
+    document.body.innerHTML = '<pre style="color:#f85149;padding:20px; white-space:pre-wrap">RENDER ERROR: ' + wr4ppedEsc(e && e.message ? e.message : e) + '</pre>';
   }
 })();
 </script>
