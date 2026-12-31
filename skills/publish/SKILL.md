@@ -46,7 +46,7 @@ gh auth status -h github.com --active
 gh api --hostname github.com user --jq .login
 ```
 
-Record `login`.
+Record `login`. (`--hostname github.com` keeps this on the same host as the auth check above and the gist in Step 5, even when `GH_HOST` points `gh` at a GitHub Enterprise server.)
 
 If Step 1 left the year open (a request only to change or drop the name), use the year of the wrap this machine published last, so that changing a name never puts a new year online:
 
@@ -55,8 +55,6 @@ jq -r --arg p '<kind>/<login>-' '[to_entries[] | select((.key | ascii_downcase |
 ```
 
 If it prints a year, use it. If it prints nothing (no record on this machine), ask the user which year's wrap they've published, and use their answer. If they haven't published any, say there's no name to change yet and that they can choose one when they publish, and stop.
-
-(`--hostname github.com` keeps this on the same host as the auth check above and the gist in Step 5, even when `GH_HOST` points `gh` at a GitHub Enterprise server.)
 
 ## Step 3: Locate or generate the JSON blob
 
