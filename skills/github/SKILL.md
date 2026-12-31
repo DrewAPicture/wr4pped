@@ -84,12 +84,12 @@ Follow `<spec dir>/steps.md` from its Step 3 through its Step 9, within the guar
 
 ## Step 10: Publish to wr4pped.dev
 
-Once the local dashboard is done (Step 9 reported), go straight on to publishing it as a shareable `wr4pped.dev` link: tell the user in one line ("Publishing to wr4pped.dev…") and run the `publish` skill's full flow with kind `github` and this run's year, as if invoked as `/wr4pped:publish github <year>`. Don't ask first. The `publish` skill handles identity, skips the upload when this year's data hasn't changed since its last publish, and reports the link itself, so don't add a second sign-off.
+Once the local dashboard is done (Step 9 reported), go straight on to publishing it as a shareable `wr4pped.dev` link: tell the user in one line ("Publishing to wr4pped.dev…") and run the `publish` skill's full flow with kind `github` and this run's year. Don't ask first. (`publish` is hidden from the slash menu, but you can still start it. Users can't, so never tell them to run `/wr4pped:publish`.) The `publish` skill handles identity, skips the upload when this year's data hasn't changed since its last publish, and reports the link itself, so don't add a second sign-off.
 
 Skip this step when:
 
 - **The `publish` skill started this run** (its Step 3 runs this skill when data is missing). It publishes once this run finishes, so publishing here would do it twice.
-- **The user asked to keep it local** in the invocation or during the run (for example "don't publish", "local only", "just the local file"). Mention in one line that they can publish later with `/wr4pped:publish github <year>`.
+- **The user asked to keep it local** in the invocation or during the run (for example "don't publish", "local only", "just the local file"). Mention in one line that they can publish later by asking, for example "publish my <year> wrap".
 - **The `publish` skill isn't installed next to this one**: there's no `<this skill's base directory>/../publish/SKILL.md` (e.g. only `github` was installed with `npx skills add ... --skill github`), or there is one but it isn't wr4pped's (its front matter doesn't have `name: publish`, or its `description` doesn't mention `/wr4pped:publish`). With `npx skills` every installed skill is a sibling directory, so an unrelated skill named `publish` must never be run here. Mention in one line that installing it (`npx skills add DrewAPicture/wr4pped --skill publish`, or the whole plugin) gives a shareable `wr4pped.dev` link.
 - **This run's data isn't a github.com account's.** wr4pped.dev proves identity on github.com, and the `publish` skill looks for `output/<github.com login>-<year>.json`. Run both of these:
 
@@ -100,4 +100,4 @@ Skip this step when:
 
   The first goes to the same host as Step 2's calls (no `--hostname`), so it shows where this run's data came from. Skip publishing, and say in one line that only github.com activity can be published to wr4pped.dev, if the first doesn't print `https://github.com/<Step 2's login>` (ignoring case; for example `GH_HOST` points `gh` at a GitHub Enterprise server, which can hold the same login as github.com), if the second prints a different login than Step 2's (ignoring case), or if either command fails.
 
-A failed publish doesn't undo anything above: the local HTML file and the cached data blob stay as they are, and the user can retry with `/wr4pped:publish github <year>`.
+A failed publish doesn't undo anything above: the local HTML file and the cached data blob stay as they are, and the user can retry by asking, for example "publish my <year> wrap".
