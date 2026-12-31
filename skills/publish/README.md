@@ -11,10 +11,10 @@ This skill is part of the `wr4pped` Claude Code plugin — see the repo root [RE
 It isn't in the slash menu. `/wr4pped:github` starts it at the end of a run, and you can ask Claude for it in your own words:
 
 - "Publish my 2025 wrap", if you kept it local or a publish failed
-- "Publish it again anyway"
+- "Publish my 2025 wrap again anyway", if it says nothing has changed
 - "Change my alias" or "use my GitHub login"
 
-If you don't name a year, it's the most recently completed calendar year. If you haven't made that year's wrap yet, Claude makes it first, then publishes it.
+If you don't name a year, it's the year of the wrap you were just working on, or else the most recently completed calendar year. If you haven't made that year's wrap yet, Claude makes it first, then publishes it.
 
 ## What you get
 
