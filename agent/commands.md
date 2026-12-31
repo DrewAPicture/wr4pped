@@ -18,6 +18,6 @@ node -e 'const f=require("fs"),[t,d,o]=process.argv.slice(1);f.writeFileSync(o,f
 ```
 
 `publish.sh` and `unpublish.sh` act on the live wr4pped.dev and the logged-in GitHub account.
-`/wr4pped:github` also publishes there, without asking, when it finishes unless told to keep it
-local (`skills/github/SKILL.md` Step 10). To verify a change, use the sample-data preview.
+`/wr4pped:github` also publishes there, without asking, when it finishes
+(`skills/github/SKILL.md` Step 10). To verify a change, use the sample-data preview.
 PR review and merge steps, and changes that need the owner's OK: `.claude/skills/review-loop/SKILL.md`.

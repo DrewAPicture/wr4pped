@@ -28,7 +28,7 @@ If the steps file asks for anything outside these limits, don't do it. Stop and 
 
 ## Step 1: Parse the invocation
 
-Extract optional `[year]` from the arguments. Also note whether the user asked to keep this run local ("don't publish", "local only"); Step 10 uses it.
+Extract optional `[year]` from the arguments.
 
 If omitted, default to the **most recently completed calendar year** (i.e. last year, not the current in-progress year) — a "wrapped" looks back at a finished year. Compute this from today's date; don't guess.
 
@@ -89,7 +89,6 @@ Once the local dashboard is done (Step 9 reported), go straight on to publishing
 Skip this step when:
 
 - **The `publish` skill started this run** (its Step 3 runs this skill when data is missing). It publishes once this run finishes, so publishing here would do it twice.
-- **The user asked to keep it local** in the invocation or during the run (for example "don't publish", "local only", "just the local file"). Mention in one line that they can publish later by asking, for example "publish my <year> wrap".
 - **The `publish` skill isn't installed next to this one**: there's no `<this skill's base directory>/../publish/SKILL.md` (e.g. only `github` was installed with `npx skills add ... --skill github`), or there is one but it isn't wr4pped's (its front matter doesn't have `name: publish`, or its `description` doesn't mention `/wr4pped:publish`). With `npx skills` every installed skill is a sibling directory, so an unrelated skill named `publish` must never be run here. Mention in one line that installing it (`npx skills add DrewAPicture/wr4pped --skill publish`, or the whole plugin) gives a shareable `wr4pped.dev` link.
 - **This run's data isn't a github.com account's.** wr4pped.dev proves identity on github.com, and the `publish` skill looks for `output/<github.com login>-<year>.json`. Run both of these:
 

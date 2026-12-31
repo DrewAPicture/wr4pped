@@ -10,7 +10,7 @@ This skill is part of the `wr4pped` Claude Code plugin — see the repo root [RE
 
 It isn't in the slash menu. `/wr4pped:github` starts it at the end of a run, and you can ask Claude for it in your own words:
 
-- "Publish my 2025 wrap", if you kept it local or a publish failed
+- "Publish my 2025 wrap", if a publish failed or the wrap never got published
 - "Publish my 2025 wrap again anyway", if it says nothing has changed
 - "Change my alias" or "use my GitHub login"
 

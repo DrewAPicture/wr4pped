@@ -6,10 +6,10 @@ A Claude Code plugin collecting skills that turn a year of activity into a share
 
 ## Commands
 
-- **[`github`](skills/github/)** — your GitHub year in review: commits, lines changed, PRs, reviews, languages, streaks, and more, rendered in a random theme. Its steps and themes are downloaded from wr4pped.dev on each run, so they stay current without updating the skill. When it finishes, it publishes the dashboard to [wr4pped.dev](https://wr4pped.dev) as a shareable `wr4pped.dev/w/<id>` link, unless you ask to keep it local. Invoke as `/wr4pped:github [year]`.
+- **[`github`](skills/github/)** — your GitHub year in review: commits, lines changed, PRs, reviews, languages, streaks, and more, rendered in a random theme. Its steps and themes are downloaded from wr4pped.dev on each run, so they stay current without updating the skill. When it finishes, it publishes the dashboard to [wr4pped.dev](https://wr4pped.dev) as a shareable `wr4pped.dev/w/<id>` link. Invoke as `/wr4pped:github [year]`.
 - **[`unpublish`](skills/unpublish/)** — take a published wrap down from wr4pped.dev, so its link stops working. Always asks you to confirm before deleting anything. Invoke as `/wr4pped:unpublish [year]`.
 
-Publishing is handled by a third skill, [`publish`](skills/publish/), which `github` runs for you. It has no slash command, but you can ask Claude for it: "publish my 2025 wrap" if you kept one local or a publish failed, or "change my alias" to change the name your wraps show. It proves your GitHub identity with a temporary secret gist (deleted straight away) and sends the data directly to wr4pped.dev, which needs the [GitHub CLI](https://cli.github.com/) logged in with the `gist` scope.
+Publishing is handled by a third skill, [`publish`](skills/publish/), which `github` runs for you. It has no slash command, but you can ask Claude for it: "publish my 2025 wrap" if a publish failed, or "change my alias" to change the name your wraps show. It proves your GitHub identity with a temporary secret gist (deleted straight away) and sends the data directly to wr4pped.dev, which needs the [GitHub CLI](https://cli.github.com/) logged in with the `gist` scope.
 
 ## Usage
 
