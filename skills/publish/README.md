@@ -14,7 +14,7 @@ It isn't in the slash menu. `/wr4pped:github` starts it at the end of a run, and
 - "Publish my 2025 wrap again anyway", if it says nothing has changed
 - "Change my alias" or "use my GitHub login"
 
-If you don't name a year, it's the year of the wrap you were just working on, or else the most recently completed calendar year. If you haven't made that year's wrap yet, Claude makes it first, then publishes it.
+If you don't name a year, it's the year of the wrap you were just working on, or else the most recently completed calendar year. Changing your alias updates the wrap you published last. If you haven't made that year's wrap yet, Claude makes it first, then publishes it.
 
 ## What you get
 

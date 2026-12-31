@@ -19,7 +19,7 @@ The `wr4pped.dev` endpoints are described in `references/api.md`.
 Take the kind and the year from the user's request, or from the data skill that started this one. Both are optional.
 
 - **Kind**: `github`, unless the data skill passed another or the user clearly named another type of wrap (lowercase it). Other words in the request, such as "republish" or "force", are never a kind. It must be lowercase letters, digits and hyphens only (it becomes a path segment). A kind is supported only when it isn't one of this plugin's non-data skills (`publish` itself or `unpublish`) and its wr4pped data skill is installed next to this one: `<this skill's base directory>/../<kind>/SKILL.md` exists, its front matter has `name: <kind>`, and its `description` mentions `/wr4pped:<kind>`. That last check matters because with `npx skills` every installed skill (wr4pped or not) is a sibling directory, and an unrelated skill must never be treated as a kind or run by Step 3. Check this for the default `github` too, not only a kind the user named. If the kind isn't supported, tell the user which types of wrap can be published (the sibling directories that pass the same check; today just `github`), and stop. If the missing kind is `github`, add that installing it (`npx skills add DrewAPicture/wr4pped --skill github`, or the whole plugin) fixes this.
-- **Year**: if the request names none but follows on from a wrap this conversation just made, published or tried to publish (for example "publish it anyway" after a 2024 run), use that wrap's year. Otherwise default to the **most recently completed calendar year**, the same convention as the data skills. Compute this from today's date.
+- **Year**: if the request names none but follows on from a wrap this conversation just made, published or tried to publish (for example "publish it anyway" after a 2024 run), use that wrap's year. Otherwise default to the **most recently completed calendar year**, the same convention as the data skills. Compute this from today's date. The exception is a request only to change or drop the name (below) that gives no year and doesn't follow on from a wrap: leave the year open, and Step 2 picks it.
 
 Also note whether the user asked to publish again even if nothing changed ("republish", "publish anyway", "force"); Step 4 uses it.
 
@@ -46,7 +46,17 @@ gh auth status -h github.com --active
 gh api --hostname github.com user --jq .login
 ```
 
-Record `login`. (`--hostname github.com` keeps this on the same host as the auth check above and the gist in Step 5, even when `GH_HOST` points `gh` at a GitHub Enterprise server.)
+Record `login`.
+
+If Step 1 left the year open (a request only to change or drop the name), use the year of the wrap this machine published last, so that changing a name never puts a new year online:
+
+```
+jq -r --arg p '<kind>/<login>-' '[to_entries[] | select((.key | ascii_downcase | startswith($p | ascii_downcase)) and (.key[($p | length):] | test("^[0-9]{4}$")))] | sort_by(.value.lastPublishedAt // "") | last | .key // "" | .[-4:]' '<this skill's base directory>/output/published.json' 2>/dev/null
+```
+
+If it prints a year, use it. If it prints nothing (no record on this machine), ask the user which year's wrap they've published, and use their answer. If they haven't published any, say there's no name to change yet and that they can choose one when they publish, and stop.
+
+(`--hostname github.com` keeps this on the same host as the auth check above and the gist in Step 5, even when `GH_HOST` points `gh` at a GitHub Enterprise server.)
 
 ## Step 3: Locate or generate the JSON blob
 
