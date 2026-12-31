@@ -26,3 +26,7 @@ The canonical `steps.md`, `example.json` and templates live in wr4pped-web
 `fetch-spec.sh` only accepts a `steps.md` that has every section `SKILL.md` hands over to ("Reusing a cached
 file", Steps 3-9, `### 5a.`), so keep those headings stable in wr4pped-web. `SKILL.md` keeps the guardrails the downloaded steps can't override; changes to it need a plugin
 release, which users rarely install, so avoid them.
+
+**Users see two commands**, `/wr4pped:github` and `/wr4pped:unpublish`. `publish` is `user-invocable: false`: `github` starts it, or
+Claude does when asked in words. Don't show users "kind" or tell them to run `/wr4pped:publish`. Keep the text `/wr4pped:publish` in
+`publish`'s `description`, though: `github` and `unpublish` (older installed copies too) look for it to recognise wr4pped's `publish`.

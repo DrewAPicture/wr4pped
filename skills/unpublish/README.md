@@ -9,10 +9,10 @@ It proves you own your GitHub login the same way the [`publish`](../publish/) sk
 This skill is part of the `wr4pped` Claude Code plugin — see the repo root [README](../../README.md) for both ways to install it. It works on its own, but if you also install the `publish` skill it keeps `publish`'s local record of your publishes up to date.
 
 ```
-/wr4pped:unpublish [kind] [year]
+/wr4pped:unpublish [year]
 ```
 
-Both are optional and can come in either order. `kind` defaults to `github`, and `year` to the most recently completed calendar year. The skill always asks you to confirm before taking anything down.
+`year` is optional and defaults to the most recently completed calendar year. The skill always asks you to confirm before taking anything down.
 
 ## What happens
 
